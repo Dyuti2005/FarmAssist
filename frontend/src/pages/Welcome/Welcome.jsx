@@ -2,9 +2,11 @@ import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Leaf } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function Welcome() {
     const navigate = useNavigate();
+    const { t } = useLanguage();
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -83,7 +85,7 @@ export default function Welcome() {
                     zIndex: 1
                 }}
             >
-                Welcome To
+                {t('welcome_to')}
             </motion.div>
 
             <motion.h1
@@ -116,7 +118,7 @@ export default function Welcome() {
                     zIndex: 1
                 }}
             >
-                Your Intelligent Farming Companion
+                {t('farming_companion')}
             </motion.p>
         </div>
     );

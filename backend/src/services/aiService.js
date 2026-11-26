@@ -22,6 +22,11 @@ YOUR CONTEXT DATA (REAL FARMER DATA):
 - Location: ${contextData.location || "Unknown"}
 - Farm Size: ${contextData.farmSize || "Unknown"}
 - Primary Crop: ${contextData.cropName || "Unknown"}
+- Farmer crop records (actual saved data): ${JSON.stringify(contextData.crops || [])}
+- Crop soil type: ${contextData.farmSoilType || "Not available"}
+- Irrigation method: ${contextData.irrigationMethod || "Not available"}
+- Cultivation area (acres): ${contextData.cultivationArea ?? "Not available"}
+- Crop growth stage: ${contextData.growthStage || "Not available"}
 - Current Weather: ${contextData.weather?.current?.description || "Not available"}
 - Current Temp: ${contextData.weather?.current?.temperature || "Not available"}
 - Soil pH: ${contextData.soilPh !== null ? contextData.soilPh : "Not available"}

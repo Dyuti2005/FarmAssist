@@ -10,6 +10,7 @@ export default function MainLayout({ children }) {
 
     const getNavItems = () => [
         { name: t('home_nav') || 'Home', path: '/dashboard' },
+        { name: t('my_crops') || 'My Crops', path: '/my-crops' },
         { name: t('crop_passport_title') || 'Crop Passport', path: '/crop-passport' },
         { name: t('ai_assist_nav') || 'AI Assist', path: '/assistant' },
         { name: t('profile_nav') || 'Profile', path: '/profile' }

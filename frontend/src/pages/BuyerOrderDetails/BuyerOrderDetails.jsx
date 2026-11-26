@@ -4,38 +4,10 @@ import { Link, useParams } from 'react-router-dom';
 import { getProductImage } from '../../utils/imageMapper';
 import { cleanString } from '../../utils/dataCleaner';
 import { API_BASE_URL } from '../../services/apiConfig.js';
-
-const staticOrders = {
-    'FC-ORD-2026-001': {
-        id: 'FC-ORD-2026-001',
-        createdAt: '2026-10-09T01:41:52+05:30',
-        status: 'CONFIRMED',
-        totalAmount: 12000,
-        items: [
-            { id: 'itm-1', productName: 'Export Grade Grapes', variety: 'Thompson Seedless', priceAtOrder: 120, unit: 'KG', quantity: 100, subtotal: 12000 }
-        ]
-    },
-    'FC-ORD-2026-002': {
-        id: 'FC-ORD-2026-002',
-        createdAt: '2026-10-08T10:00:00+05:30',
-        status: 'PROCESSING',
-        totalAmount: 25000,
-        items: [
-            { id: 'itm-2', productName: 'Alphonso Mango', variety: 'Ratnagiri', priceAtOrder: 500, unit: 'Dozen', quantity: 50, subtotal: 25000 }
-        ]
-    },
-    'FC-ORD-2026-003': {
-        id: 'FC-ORD-2026-003',
-        createdAt: '2026-10-05T14:30:00+05:30',
-        status: 'DELIVERED',
-        totalAmount: 18000,
-        items: [
-            { id: 'itm-3', productName: 'Kashmiri Apples', variety: 'Red Delicious', priceAtOrder: 180, unit: 'KG', quantity: 100, subtotal: 18000 }
-        ]
-    }
-};
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function BuyerOrderDetails() {
+    const { t } = useLanguage();
     const { id } = useParams();
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -47,16 +19,6 @@ export default function BuyerOrderDetails() {
 
     useEffect(() => {
         const fetchOrder = async () => {
-            if (id && id.startsWith('FC-ORD-2026')) {
-                setOrder(staticOrders[id]);
-                if (staticOrders[id].status === 'DELIVERED') {
-                    setPayment({ id: 'PAY-FC-1234', status: 'PAID' });
-                    setBlockchainData({ network: 'Polygon Amoy Testnet', transactionHash: '0xabc123fc...' });
-                }
-                setLoading(false);
-                return;
-            }
-
             try {
                 const token = localStorage.getItem('fc_token');
                 const res = await fetch(`${API_BASE_URL}/api/orders/${id}`, {
@@ -87,10 +49,10 @@ export default function BuyerOrderDetails() {
                     }
 
                 } else {
-                    setError('Order not found.');
+                    setError(t('order_not_found'));
                 }
             } catch (e) {
-                setError('Network error loading order.');
+                setError(t('network_order_error'));
             } finally {
                 setLoading(false);
             }
@@ -99,14 +61,6 @@ export default function BuyerOrderDetails() {
     }, [id]);
 
     const verifyOnBlockchain = async () => {
-        if (id.startsWith('FC-ORD-2026')) {
-            setTimeout(() => {
-                setBlockchainData({ network: 'Polygon Amoy Testnet', transactionHash: '0x' + Math.random().toString(16).slice(2) + 'fc1234' });
-                alert("Order successfully verified on Polygon!");
-            }, 1000);
-            return;
-        }
-
         try {
             const token = localStorage.getItem('fc_token');
             const res = await fetch(`${API_BASE_URL}/api/orders/${id}/blockchain-verify`, {
@@ -116,12 +70,12 @@ export default function BuyerOrderDetails() {
             const data = await res.json();
             if (data.success) {
                 setBlockchainData(data.verification);
-                alert("Order successfully verified on Polygon!");
+                alert(t('order_verified_polygon'));
             } else {
-                alert(data.message || "Failed to verify on blockchain.");
+                alert(t('verify_blockchain_failed'));
             }
         } catch (e) {
-            alert("Error verifying on blockchain.");
+            alert(t('verify_blockchain_error'));
         }
     };
 
@@ -153,12 +107,12 @@ export default function BuyerOrderDetails() {
                     const verifyData = await verifyRes.json();
                     if (verifyData.success) {
                         setPayment(prev => ({ ...prev, status: 'PAID' }));
-                        alert("Payment verified and successful!");
+                        alert(t('payment_verified_success'));
                     } else {
-                        alert(verifyData.message || "Payment verification failed.");
+                        alert(t('payment_verification_failed'));
                     }
                 } catch (e) {
-                    alert("Error verifying payment.");
+                    alert(t('payment_verification_error'));
                 }
             },
             prefill: {
@@ -171,18 +125,12 @@ export default function BuyerOrderDetails() {
 
         const rzp1 = new window.Razorpay(options);
         rzp1.on('payment.failed', function (response) {
-            alert("Payment failed: " + response.error.description);
+            alert(t('payment_failed') + ": " + response.error.description);
         });
         rzp1.open();
     };
 
     const initPayment = async () => {
-        if (id.startsWith('FC-ORD-2026')) {
-            alert("Payment flow simulates success for this record.");
-            setPayment({ id: 'PAY-FC-MOCK', status: 'PAID' });
-            return;
-        }
-
         try {
             const token = localStorage.getItem('fc_token');
             const res = await fetch(`${API_BASE_URL}/api/payments/order/${id}/create`, {
@@ -194,10 +142,10 @@ export default function BuyerOrderDetails() {
                 setPayment(data.payment);
                 openRazorpay(data.payment, data.key_id, data.payment.amount);
             } else {
-                alert(data.message || "Failed to initialize payment");
+                alert(t('payment_init_failed'));
             }
         } catch (e) {
-            alert("Error initializing payment");
+            alert(t('payment_init_error'));
         }
     };
 
@@ -214,11 +162,11 @@ export default function BuyerOrderDetails() {
         }
     };
 
-    if (loading) return <div style={{ fontWeight: 600, color: 'var(--color-green-deep)' }}>Loading...</div>;
+    if (loading) return <div style={{ fontWeight: 600, color: 'var(--color-green-deep)' }}>{t('loading')}</div>;
 
     if (error || !order) return (
         <div style={{ padding: '24px' }}>
-            <Link to="/orders" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', textDecoration: 'none', marginBottom: '24px', fontWeight: 600 }}><ArrowLeft size={20} /> Back to Orders</Link>
+            <Link to="/orders" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', textDecoration: 'none', marginBottom: '24px', fontWeight: 600 }}><ArrowLeft size={20} /> {t('back_to_orders')}</Link>
             <div style={{ backgroundColor: '#FFEBEE', color: '#D32F2F', padding: '24px', borderRadius: '16px', fontWeight: 700 }}>{error}</div>
         </div>
     );
@@ -228,13 +176,13 @@ export default function BuyerOrderDetails() {
     return (
         <div style={{ paddingBottom: '40px', maxWidth: '800px', margin: '0 auto' }}>
             <Link to="/orders" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', textDecoration: 'none', marginBottom: '24px', fontWeight: 600 }}>
-                <ArrowLeft size={20} /> Back to Orders
+                <ArrowLeft size={20} /> {t('back_to_orders')}
             </Link>
 
             <div style={{ backgroundColor: 'var(--color-white)', padding: '32px', borderRadius: '24px', boxShadow: '0 4px 16px rgba(0,0,0,0.03)', border: '1px solid var(--color-green-very-light)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--color-green-very-light)', paddingBottom: '24px', marginBottom: '24px' }}>
                     <div>
-                        <h1 style={{ color: 'var(--color-green-deep)', fontSize: '2rem', fontWeight: 900, marginBottom: '8px' }}>Order Details</h1>
+                        <h1 style={{ color: 'var(--color-green-deep)', fontSize: '2rem', fontWeight: 900, marginBottom: '8px' }}>{t('order_details')}</h1>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--color-green-dark)' }}>
                             <span style={{ fontWeight: 800 }}>ID: {order.id}</span>
                             <span style={{ display: 'flex', gap: '4px', alignItems: 'center' }}><Calendar size={16} /> {new Date(order.createdAt).toLocaleString()}</span>
@@ -245,7 +193,7 @@ export default function BuyerOrderDetails() {
                     </div>
                 </div>
 
-                <h3 style={{ color: 'var(--color-green-deep)', fontSize: '1.25rem', fontWeight: 800, marginBottom: '16px' }}>Items Ordered</h3>
+                <h3 style={{ color: 'var(--color-green-deep)', fontSize: '1.25rem', fontWeight: 800, marginBottom: '16px' }}>{t('items_ordered')}</h3>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '32px' }}>
                     {order.items?.map(item => (
@@ -256,7 +204,7 @@ export default function BuyerOrderDetails() {
                                 </div>
                                 <div>
                                     <h4 style={{ margin: '0 0 4px 0', color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800 }}>{cleanString(item.productName)}</h4>
-                                    <div style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem' }}>Variety: {item.variety}</div>
+                                    <div style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem' }}>{t('variety')}: {item.variety}</div>
                                     <div style={{ color: 'var(--color-green-primary)', fontWeight: 700, marginTop: '8px' }}>₹{item.priceAtOrder} / {item.unit}</div>
                                 </div>
                             </div>
@@ -269,34 +217,34 @@ export default function BuyerOrderDetails() {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--color-green-very-light)', paddingTop: '24px', marginBottom: '24px' }}>
-                    <span style={{ color: 'var(--color-green-deep)', fontWeight: 800, fontSize: '1.4rem' }}>Total Amount</span>
+                    <span style={{ color: 'var(--color-green-deep)', fontWeight: 800, fontSize: '1.4rem' }}>{t('total_amount')}</span>
                     <span style={{ color: 'var(--color-green-primary)', fontWeight: 900, fontSize: '1.8rem' }}>₹{order.totalAmount}</span>
                 </div>
 
                 <div style={{ backgroundColor: 'var(--color-bg-lightest)', padding: '24px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)' }}>
-                    <h3 style={{ margin: '0 0 16px 0', color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800 }}>Payment Status</h3>
+                    <h3 style={{ margin: '0 0 16px 0', color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800 }}>{t('payment_status')}</h3>
 
                     {fetchingPayment ? (
-                        <div style={{ color: 'var(--color-green-dark)' }}>Checking payment status...</div>
+                        <div style={{ color: 'var(--color-green-dark)' }}>{t('checking_payment_status')}</div>
                     ) : payment ? (
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <div>
-                                <div style={{ color: 'var(--color-green-dark)', fontWeight: 600 }}>Payment ID: {payment.id}</div>
+                                <div style={{ color: 'var(--color-green-dark)', fontWeight: 600 }}>{t('payment_id')}: {payment.id}</div>
                                 <div style={{ fontWeight: 800, fontSize: '1.1rem', marginTop: '4px', color: payment.status === 'PAID' ? 'var(--color-green-primary)' : 'var(--color-green-deep)' }}>
-                                    Status: {payment.status}
+                                    {t('status_label')}: {payment.status === 'PAID' ? t('payment_completed') : payment.status === 'PENDING' ? t('status_pending') : payment.status}
                                 </div>
                             </div>
                             {payment.status === 'PENDING' && (
                                 <button onClick={initPayment} style={{ padding: '12px 24px', backgroundColor: 'var(--color-green-primary)', color: 'white', border: 'none', borderRadius: '12px', fontWeight: 800, cursor: 'pointer' }}>
-                                    Pay Now
+                                    {t('pay_now')}
                                 </button>
                             )}
                         </div>
                     ) : (
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <div style={{ color: 'var(--color-green-dark)', fontWeight: 600 }}>No payment initialized yet.</div>
+                            <div style={{ color: 'var(--color-green-dark)', fontWeight: 600 }}>{t('no_payment_initialized')}</div>
                             <button onClick={initPayment} style={{ padding: '12px 24px', backgroundColor: 'var(--color-green-deep)', color: 'white', border: 'none', borderRadius: '12px', fontWeight: 800, cursor: 'pointer' }}>
-                                Pay Now
+                                {t('pay_now')}
                             </button>
                         </div>
                     )}
@@ -304,16 +252,16 @@ export default function BuyerOrderDetails() {
 
                 {/* Blockchain Verification Box */}
                 <div style={{ backgroundColor: 'white', padding: '32px', borderRadius: '24px', boxShadow: '0 4px 12px rgba(0,0,0,0.02)', marginTop: '24px' }}>
-                    <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--color-green-deep)', marginBottom: '24px' }}>Polygon Blockchain Verification</h2>
+                    <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--color-green-deep)', marginBottom: '24px' }}>{t('polygon_verification')}</h2>
 
                     {blockchainData ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                             <div style={{ padding: '16px', backgroundColor: '#F3F4F6', borderRadius: '12px' }}>
-                                <div style={{ fontSize: '0.875rem', color: '#6B7280', marginBottom: '4px' }}>Network</div>
+                                <div style={{ fontSize: '0.875rem', color: '#6B7280', marginBottom: '4px' }}>{t('network')}</div>
                                 <div style={{ fontWeight: 600, color: '#111827' }}>{blockchainData.network}</div>
                             </div>
                             <div style={{ padding: '16px', backgroundColor: '#F3F4F6', borderRadius: '12px' }}>
-                                <div style={{ fontSize: '0.875rem', color: '#6B7280', marginBottom: '4px' }}>Transaction Hash</div>
+                                <div style={{ fontSize: '0.875rem', color: '#6B7280', marginBottom: '4px' }}>{t('transaction_hash')}</div>
                                 <div style={{ fontWeight: 600, color: '#168A4A', wordBreak: 'break-all' }}>
                                     <a href={`https://amoy.polygonscan.com/tx/${blockchainData.transactionHash}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-green-primary)', textDecoration: 'none' }}>
                                         {blockchainData.transactionHash}
@@ -321,14 +269,14 @@ export default function BuyerOrderDetails() {
                                 </div>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#168A4A', fontWeight: 600 }}>
-                                <CheckCircle size={20} /> Verified Immaculately
+                                <CheckCircle size={20} /> {t('verified_polygon')}
                             </div>
                         </div>
                     ) : (
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <div style={{ color: 'var(--color-green-dark)', fontWeight: 600 }}>Not verified on Polygon yet.</div>
+                            <div style={{ color: 'var(--color-green-dark)', fontWeight: 600 }}>{t('not_verified_polygon')}</div>
                             <button onClick={verifyOnBlockchain} style={{ padding: '12px 24px', backgroundColor: '#8247E5', color: 'white', border: 'none', borderRadius: '12px', fontWeight: 800, cursor: 'pointer' }}>
-                                Verify on Polygon
+                                {t('verify_polygon')}
                             </button>
                         </div>
                     )}

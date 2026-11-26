@@ -42,9 +42,9 @@ export default function BuyerContracts() {
 
     const getStatusStyle = (status) => {
         switch (status) {
-            case 'ACTIVE': return { bg: '#E6F4E1', color: '#168A4A', label: 'Active', icon: <CheckCircle size={16} /> };
-            case 'PENDING_SIGNATURE': return { bg: '#FFF3E0', color: '#E65100', label: 'Pending Signature', icon: <Clock size={16} /> };
-            case 'COMPLETED': return { bg: '#E3F2FD', color: '#1565C0', label: 'Completed', icon: <CheckCircle size={16} /> };
+            case 'ACTIVE': return { bg: '#E6F4E1', color: '#168A4A', label: t('status_active'), icon: <CheckCircle size={16} /> };
+            case 'PENDING_SIGNATURE': return { bg: '#FFF3E0', color: '#E65100', label: t('status_pending_signature'), icon: <Clock size={16} /> };
+            case 'COMPLETED': return { bg: '#E3F2FD', color: '#1565C0', label: t('status_completed'), icon: <CheckCircle size={16} /> };
             default: return { bg: '#F3F4F6', color: '#374151', label: status, icon: null };
         }
     };
@@ -237,7 +237,7 @@ export default function BuyerContracts() {
 
                     <div style={{ marginTop: '32px', display: 'flex', gap: '16px', justifyContent: 'flex-end' }}>
                         {selectedContract.status === 'PENDING_SIGNATURE' && (
-                            <button onClick={() => alert('Agreement signed successfully!')} style={{ padding: '12px 24px', backgroundColor: 'var(--color-green-primary)', border: 'none', borderRadius: '12px', color: 'white', fontWeight: 800, cursor: 'pointer', fontSize: '1rem' }}>
+                            <button onClick={() => alert(t('agreement_signed_success'))} style={{ padding: '12px 24px', backgroundColor: 'var(--color-green-primary)', border: 'none', borderRadius: '12px', color: 'white', fontWeight: 800, cursor: 'pointer', fontSize: '1rem' }}>
                                 {t('sign_agreement') || 'Sign Agreement'}
                             </button>
                         )}
@@ -254,7 +254,7 @@ export default function BuyerContracts() {
         <div style={{ paddingBottom: '40px' }}>
             <div style={{ marginBottom: '32px' }}>
                 <h1 style={{ color: 'var(--color-green-deep)', fontSize: '2rem', fontWeight: 900, marginBottom: '8px', letterSpacing: '-0.02em' }}>{t('side_contracts') || 'My Contracts'}</h1>
-                <p style={{ color: 'var(--color-green-dark)', fontSize: '1.05rem', fontWeight: 500 }}>Manage your long-term farming agreements and procurements.</p>
+                <p style={{ color: 'var(--color-green-dark)', fontSize: '1.05rem', fontWeight: 500 }}>{t('contract_desc')}</p>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '20px' }}>

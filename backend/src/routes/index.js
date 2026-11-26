@@ -21,6 +21,7 @@ const aiRoutes = require('./aiRoutes');
 
 const buyerRoutes = require('./buyerRoutes');
 const marketplaceRoutes = require('./marketplaceRoutes');
+const watchlistRoutes = require('./watchlistRoutes');
 
 // Protect all following routes
 router.use(verifyToken);
@@ -45,6 +46,7 @@ router.use('/buyers', requireRole('BUYER'), buyerRoutes);
 router.use('/marketplace', requireRole('BUYER'), marketplaceRoutes);
 router.use('/orders', requireRole('BUYER'), orderRoutes);
 router.use('/cart', requireRole('BUYER'), cartRoutes);
+router.use('/watchlist', requireRole('BUYER'), watchlistRoutes);
 router.use('/payments', requireRole('BUYER'), paymentRoutes);
 
 module.exports = router;

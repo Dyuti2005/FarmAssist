@@ -1,26 +1,23 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Plus, Trash2, Edit, Package, DollarSign, TrendingUp, Info } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Edit, Package, DollarSign, MapPin, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '../../services/apiConfig.js';
+import { useLanguage } from '../../context/LanguageContext';
 
-// Indicative mandi prices (₹/kg) — reference only, not live data
-const MANDI_PRICES = {
-    wheat: { min: 21, max: 26, modal: 23, source: 'Agmarknet / MSP ref', updated: 'Oct 2026' },
-    rice: { min: 22, max: 32, modal: 27, source: 'Agmarknet / MSP ref', updated: 'Oct 2026' },
-    maize: { min: 17, max: 22, modal: 19, source: 'Agmarknet / MSP ref', updated: 'Oct 2026' },
-    tomato: { min: 12, max: 35, modal: 20, source: 'Agmarknet (seasonal)', updated: 'Oct 2026' },
-    onion: { min: 8, max: 22, modal: 14, source: 'Agmarknet (seasonal)', updated: 'Oct 2026' },
-    potato: { min: 10, max: 18, modal: 13, source: 'Agmarknet (seasonal)', updated: 'Oct 2026' },
-    soybean: { min: 38, max: 48, modal: 43, source: 'Agmarknet / MSP ref', updated: 'Oct 2026' },
-    cotton: { min: 58, max: 72, modal: 65, source: 'Agmarknet / MSP ref', updated: 'Oct 2026' },
-    mustard: { min: 50, max: 60, modal: 55, source: 'Agmarknet / MSP ref', updated: 'Oct 2026' },
-    chickpea: { min: 48, max: 58, modal: 53, source: 'Agmarknet / MSP ref', updated: 'Oct 2026' },
-};
+const sampleListings = [
+    { id: 'sample-wheat', cropKey: 'wheat', image: '/images/wheat.png', quantity: 1200, price: 28, qualityKey: 'grade_premium', location: 'Dharwad, Karnataka' },
+    { id: 'sample-rice', cropKey: 'rice', image: '/images/rice.png', quantity: 850, price: 42, qualityKey: 'cp_grade_a', location: 'Mandya, Karnataka' },
+    { id: 'sample-tomato', cropKey: 'tomato', image: '/images/tomato.png', quantity: 420, price: 24, qualityKey: 'cp_grade_a', location: 'Kolar, Karnataka' },
+    { id: 'sample-pulses', cropKey: 'pulses', image: '/images/pulses.jpg', quantity: 650, price: 92, qualityKey: 'grade_premium', location: 'Kalaburagi, Karnataka' }
+];
 
 export default function Marketplace() {
+    const { t } = useLanguage();
     const [products, setProducts] = useState([]);
+    const [crops, setCrops] = useState([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [editingId, setEditingId] = useState(null);
 
     // Add product form state
     const [showForm, setShowForm] = useState(false);
@@ -28,11 +25,13 @@ export default function Marketplace() {
         productName: '',
         quantity: '',
         price: '',
-        unit: 'kg'
+        unit: 'kg',
+        cropId: ''
     });
 
     // Error state
     const [error, setError] = useState(null);
+    const [notice, setNotice] = useState('');
 
     const token = localStorage.getItem('fc_token');
 
@@ -43,28 +42,35 @@ export default function Marketplace() {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             const data = await res.json();
-            if (data.success) {
-                setProducts(data.products);
-            }
+            if (!res.ok || !data.success) throw new Error(t('failed_load_listings'));
+            setProducts(data.products);
         } catch (e) {
-            console.error("Failed to fetch products", e);
+            setError(t('failed_load_listings'));
         } finally {
             setLoading(false);
         }
     };
 
     useEffect(() => {
-        if (token) fetchMyProducts();
+        if (!token) return;
+        fetchMyProducts();
+        fetch(`${API_BASE_URL}/api/crops`, { headers: { Authorization: `Bearer ${token}` } })
+            .then(async (response) => {
+                if (!response.ok) throw new Error(t('failed_load_crops'));
+                setCrops(await response.json());
+            })
+            .catch((e) => setError(e.message));
     }, [token]);
 
     const handleCreate = async (e) => {
         e.preventDefault();
         setError(null);
+        setNotice('');
         setSaving(true);
 
         try {
-            const res = await fetch(`${API_BASE_URL}/api/products`, {
-                method: 'POST',
+            const res = await fetch(`${API_BASE_URL}/api/products${editingId ? `/${editingId}` : ''}`, {
+                method: editingId ? 'PUT' : 'POST',
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Content-Type': 'application/json'
@@ -73,27 +79,30 @@ export default function Marketplace() {
                     productName: formData.productName,
                     quantity: parseFloat(formData.quantity),
                     price: parseFloat(formData.price),
-                    unit: formData.unit
+                    unit: formData.unit,
+                    cropId: formData.cropId || null
                 })
             });
 
             const data = await res.json();
-            if (data.success) {
-                setFormData({ productName: '', quantity: '', price: '', unit: 'kg' });
+            if (res.ok && data.success) {
+                setFormData({ productName: '', quantity: '', price: '', unit: 'kg', cropId: '' });
                 setShowForm(false);
-                fetchMyProducts();
+                setEditingId(null);
+                setNotice(editingId ? t('listing_updated') : t('listing_published'));
+                await fetchMyProducts();
             } else {
-                setError(data.message || 'Failed to create listing');
+                setError(t('failed_create_listing'));
             }
         } catch (e) {
-            setError('Network error occurred.');
+            setError(t('network_error'));
         } finally {
             setSaving(false);
         }
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm("Are you sure you want to delete this listing?")) return;
+        if (!window.confirm(t('confirm_delete_listing'))) return;
 
         try {
             const res = await fetch(`${API_BASE_URL}/api/products/${id}`, {
@@ -101,8 +110,11 @@ export default function Marketplace() {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             const data = await res.json();
-            if (data.success) {
-                setProducts(products.filter(p => p.id !== id));
+            if (res.ok && data.success) {
+                setProducts(current => current.filter(p => p.id !== id));
+                setNotice(t('listing_deleted'));
+            } else {
+                setError(t('failed_delete_listing'));
             }
         } catch (e) {
             console.error("Failed to delete", e);
@@ -121,28 +133,53 @@ export default function Marketplace() {
                 body: JSON.stringify({ status: newStatus })
             });
             const data = await res.json();
-            if (data.success) {
-                setProducts(products.map(p => p.id === id ? { ...p, status: newStatus } : p));
+            if (res.ok && data.success) {
+                setProducts(current => current.map(p => p.id === id ? { ...p, status: newStatus } : p));
+            } else {
+                setError(t('failed_update_listing'));
             }
         } catch (e) {
             console.error("Failed to update status", e);
         }
     };
 
+    const beginEdit = (product) => {
+        setEditingId(product.id);
+        setFormData({
+            productName: product.productName,
+            quantity: String(product.quantity),
+            price: String(product.price),
+            unit: product.unit,
+            cropId: product.cropId || product.crop?.id || ''
+        });
+        setError(null);
+        setNotice('');
+        setShowForm(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const openNewForm = () => {
+        setEditingId(null);
+        setFormData({ productName: '', quantity: '', price: '', unit: 'kg', cropId: '' });
+        setError(null);
+        setNotice('');
+        setShowForm(true);
+    };
+
     return (
-        <div style={{ padding: '40px', minHeight: '100vh', backgroundColor: 'var(--color-bg-lightest)', width: '100%', maxWidth: '1250px', margin: '0 auto', boxSizing: 'border-box' }}>
+        <div className="farmer-marketplace-page" style={{ padding: '40px', minHeight: '100vh', backgroundColor: 'var(--color-bg-lightest)', width: '100%', maxWidth: '1250px', margin: '0 auto', boxSizing: 'border-box' }}>
             <Link to="/dashboard" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', textDecoration: 'none', marginBottom: '24px', fontWeight: 600 }}>
-                <ArrowLeft size={20} /> Back to Dashboard
+                <ArrowLeft size={20} /> {t('back_to_dashboard')}
             </Link>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
                 <div>
-                    <h1 style={{ color: 'var(--color-green-deep)', fontSize: '2rem', fontWeight: 900, marginBottom: '8px', letterSpacing: '-0.02em' }}>Produce Listings</h1>
-                    <p style={{ color: 'var(--color-green-dark)', fontSize: '1.05rem', fontWeight: 500 }}>Manage crops you are selling on the marketplace. Quantities and prices are in <strong>kg</strong> and <strong>₹/kg</strong>.</p>
+                    <h1 style={{ color: 'var(--color-green-deep)', fontSize: '2rem', fontWeight: 900, marginBottom: '8px', letterSpacing: '-0.02em' }}>{t('produce_listings')}</h1>
+                    <p style={{ color: 'var(--color-green-dark)', fontSize: '1.05rem', fontWeight: 500 }}>{t('produce_listings_desc')} {t('kg_and_per_kg')}</p>
                 </div>
                 {!showForm && (
-                    <button onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', backgroundColor: 'var(--color-green-primary)', color: 'white', borderRadius: '12px', border: 'none', fontWeight: 700, fontSize: '1rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(22, 138, 74, 0.2)' }}>
-                        <Plus size={20} /> Add New Listing
+                    <button onClick={openNewForm} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', backgroundColor: 'var(--color-green-primary)', color: 'white', borderRadius: '12px', border: 'none', fontWeight: 700, fontSize: '1rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(22, 138, 74, 0.2)' }}>
+                        <Plus size={20} /> {t('add_new_listing')}
                     </button>
                 )}
             </div>
@@ -152,59 +189,46 @@ export default function Marketplace() {
                     {error}
                 </div>
             )}
+            {notice && <div role="status" style={{ backgroundColor: '#E8F5E9', color: '#2E7D32', padding: '14px 16px', borderRadius: '12px', marginBottom: '24px', fontWeight: 700 }}>{notice}</div>}
 
             {showForm && (
                 <div style={{ backgroundColor: 'var(--color-white)', padding: '32px', borderRadius: '24px', boxShadow: '0 4px 16px rgba(0,0,0,0.03)', border: '1px solid var(--color-green-very-light)', marginBottom: '32px' }}>
-                    <h2 style={{ color: 'var(--color-green-deep)', fontSize: '1.25rem', fontWeight: 800, marginBottom: '24px' }}>Create Marketplace Listing</h2>
+                    <h2 style={{ color: 'var(--color-green-deep)', fontSize: '1.25rem', fontWeight: 800, marginBottom: '24px' }}>{editingId ? t('edit_marketplace_listing') : t('create_marketplace_listing')}</h2>
                     <form onSubmit={handleCreate} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                         <div style={{ gridColumn: '1 / -1' }}>
-                            <label style={{ display: 'block', color: 'var(--color-green-dark)', fontWeight: 600, marginBottom: '8px' }}>Product/Crop Name</label>
-                            <input type="text" required value={formData.productName} onChange={e => setFormData({ ...formData, productName: e.target.value })} style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--color-green-light)', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', outline: 'none' }} placeholder="e.g. Premium Basmati Rice" />
+                            <label style={{ display: 'block', color: 'var(--color-green-dark)', fontWeight: 600, marginBottom: '8px' }}>{t('product_crop_name')}</label>
+                            <input type="text" required value={formData.productName} onChange={e => setFormData({ ...formData, productName: e.target.value })} style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--color-green-light)', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', outline: 'none' }} placeholder={t('product_name_example')} />
                         </div>
-                        <div>
-                            <label style={{ display: 'block', color: 'var(--color-green-dark)', fontWeight: 600, marginBottom: '8px' }}>Available Quantity</label>
-                            <input type="number" required min="1" step="0.5" value={formData.quantity} onChange={e => setFormData({ ...formData, quantity: e.target.value })} style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--color-green-light)', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', outline: 'none' }} placeholder="Total amount" />
-                        </div>
-                        <div>
-                            <label style={{ display: 'block', color: 'var(--color-green-dark)', fontWeight: 600, marginBottom: '8px' }}>Unit</label>
-                            <select value={formData.unit} onChange={e => setFormData({ ...formData, unit: e.target.value })} style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--color-green-light)', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', outline: 'none', appearance: 'none', cursor: 'pointer' }}>
-                                <option value="kg">Kilograms (kg)</option>
-                                <option value="tonnes">Tonnes (t)</option>
+                        <div style={{ gridColumn: '1 / -1' }}>
+                            <label style={{ display: 'block', color: 'var(--color-green-dark)', fontWeight: 600, marginBottom: '8px' }}>{t('link_my_crops')}</label>
+                            <select value={formData.cropId} onChange={e => {
+                                const selected = crops.find(crop => crop.id === e.target.value);
+                                setFormData(current => ({ ...current, cropId: e.target.value, productName: selected && !current.productName ? selected.cropName : current.productName }));
+                            }} style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--color-green-light)', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)' }}>
+                                <option value="">{t('no_linked_crop')}</option>
+                                {crops.map(crop => <option key={crop.id} value={crop.id}>{crop.cropName}{crop.variety ? ` — ${crop.variety}` : ''}</option>)}
                             </select>
                         </div>
                         <div>
-                            <label style={{ display: 'block', color: 'var(--color-green-dark)', fontWeight: 600, marginBottom: '8px' }}>Price per kg (₹)</label>
-                            <input type="number" required min="0.01" step="0.01" value={formData.price} onChange={e => setFormData({ ...formData, price: e.target.value })} style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--color-green-light)', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', outline: 'none' }} placeholder="e.g. 23.00" />
+                            <label style={{ display: 'block', color: 'var(--color-green-dark)', fontWeight: 600, marginBottom: '8px' }}>{t('available_quantity')}</label>
+                            <input type="number" required min="1" step="0.5" value={formData.quantity} onChange={e => setFormData({ ...formData, quantity: e.target.value })} style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--color-green-light)', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', outline: 'none' }} placeholder={t('total_amount_placeholder')} />
+                        </div>
+                        <div>
+                            <label style={{ display: 'block', color: 'var(--color-green-dark)', fontWeight: 600, marginBottom: '8px' }}>{t('unit')}</label>
+                            <select value={formData.unit} onChange={e => setFormData({ ...formData, unit: e.target.value })} style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--color-green-light)', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', outline: 'none', appearance: 'none', cursor: 'pointer' }}>
+                                <option value="kg">{t('kilograms')}</option>
+                                <option value="tonnes">{t('tonnes')}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style={{ display: 'block', color: 'var(--color-green-dark)', fontWeight: 600, marginBottom: '8px' }}>{t('price_per_selected_unit')} (₹/{formData.unit})</label>
+                            <input type="number" required min="0.01" step="0.01" value={formData.price} onChange={e => setFormData({ ...formData, price: e.target.value })} style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--color-green-light)', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', outline: 'none' }} placeholder="23.00" />
                         </div>
 
-                        {/* Mandi price reference panel */}
-                        {(() => {
-                            const key = formData.productName.toLowerCase().trim();
-                            const found = Object.entries(MANDI_PRICES).find(([k]) => key.includes(k));
-                            if (!found) return null;
-                            const [cropKey, mp] = found;
-                            return (
-                                <div style={{ gridColumn: '1 / -1', backgroundColor: '#F1F8E9', borderRadius: '12px', padding: '14px 18px', border: '1px solid #C5E1A5', display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                                    <TrendingUp size={20} color="#388E3C" style={{ marginTop: '2px', flexShrink: 0 }} />
-                                    <div>
-                                        <div style={{ fontWeight: 800, color: '#2E7D32', fontSize: '0.9rem', marginBottom: '4px' }}>Mandi Price Reference — {cropKey.charAt(0).toUpperCase() + cropKey.slice(1)}</div>
-                                        <div style={{ color: '#388E3C', fontSize: '0.85rem', fontWeight: 600 }}>Range: ₹{mp.min}–₹{mp.max}/kg &nbsp;|&nbsp; Modal: <strong>₹{mp.modal}/kg</strong></div>
-                                        <div style={{ color: '#777', fontSize: '0.78rem', marginTop: '4px' }}>
-                                            <Info size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                                            Reference only — not live data. Source: {mp.source}. Last updated: {mp.updated}.
-                                        </div>
-                                        <button type="button" onClick={() => setFormData(prev => ({ ...prev, price: mp.modal }))} style={{ marginTop: '8px', padding: '5px 14px', backgroundColor: '#E8F5E9', border: '1px solid #A5D6A7', borderRadius: '8px', color: '#2E7D32', fontWeight: 700, cursor: 'pointer', fontSize: '0.82rem' }}>
-                                            Use Modal Price ₹{mp.modal}/kg
-                                        </button>
-                                    </div>
-                                </div>
-                            );
-                        })()}
-
                         <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '16px', marginTop: '16px' }}>
-                            <button type="button" onClick={() => setShowForm(false)} style={{ padding: '12px 24px', backgroundColor: 'transparent', border: '2px solid var(--color-green-light)', borderRadius: '12px', color: 'var(--color-green-dark)', fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
+                            <button type="button" onClick={() => { setShowForm(false); setEditingId(null); setError(null); }} style={{ padding: '12px 24px', backgroundColor: 'transparent', border: '2px solid var(--color-green-light)', borderRadius: '12px', color: 'var(--color-green-dark)', fontWeight: 700, cursor: 'pointer' }}>{t('cancel')}</button>
                             <button type="submit" disabled={saving} style={{ padding: '12px 32px', backgroundColor: 'var(--color-green-primary)', border: 'none', borderRadius: '12px', color: 'white', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer' }}>
-                                {saving ? 'Saving...' : 'Publish Listing'}
+                                {saving ? t('save_failed') : t('publish_listing')}
                             </button>
                         </div>
                     </form>
@@ -212,13 +236,49 @@ export default function Marketplace() {
             )}
 
             {loading ? (
-                <div style={{ color: 'var(--color-green-deep)', fontWeight: 600 }}>Loading listings...</div>
+                <div style={{ color: 'var(--color-green-deep)', fontWeight: 600 }}>{t('loading_dashboard')}</div>
             ) : products.length === 0 ? (
-                <div style={{ backgroundColor: 'white', padding: '64px 32px', borderRadius: '24px', textAlign: 'center', border: '1px dashed var(--color-green-medium)' }}>
-                    <Package size={48} color="var(--color-green-light)" style={{ marginBottom: '16px' }} />
-                    <h3 style={{ color: 'var(--color-green-deep)', fontSize: '1.25rem', marginBottom: '8px' }}>No Listings Found</h3>
-                    <p style={{ color: 'var(--color-green-dark)', marginBottom: '0' }}>You haven't listed any produce on the marketplace yet.</p>
-                </div>
+                <section className="farmer-marketplace-samples">
+                    <div className="farmer-marketplace-samples-heading">
+                        <div>
+                            <h2>{t('sample_marketplace_heading')}</h2>
+                            <p>{t('sample_marketplace_description')}</p>
+                        </div>
+                    </div>
+                    <div className="farmer-marketplace-sample-grid">
+                        {sampleListings.map((listing) => (
+                            <article className="farmer-marketplace-sample-card" key={listing.id}>
+                                <div className="farmer-marketplace-sample-image">
+                                    <img src={listing.image} alt={t(listing.cropKey)} loading="lazy" decoding="async" />
+                                    <span>{t('sample_listing')}</span>
+                                </div>
+                                <div className="farmer-marketplace-sample-content">
+                                    <div className="farmer-marketplace-sample-title">
+                                        <h3>{t(listing.cropKey)}</h3>
+                                        <span><ShieldCheck size={14} /> {t(listing.qualityKey)}</span>
+                                    </div>
+                                    <div className="farmer-marketplace-sample-metrics">
+                                        <div>
+                                            <span>{t('available_quantity')}</span>
+                                            <strong>{listing.quantity.toLocaleString('en-IN')} kg</strong>
+                                        </div>
+                                        <div>
+                                            <span>{t('price_per_kg_label')}</span>
+                                            <strong>₹{listing.price} / kg</strong>
+                                        </div>
+                                    </div>
+                                    <div className="farmer-marketplace-sample-location">
+                                        <MapPin size={17} />
+                                        <div>
+                                            <span>{t('farm_location')}</span>
+                                            <strong>{listing.location}</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+                        ))}
+                    </div>
+                </section>
             ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
                     {products.map(p => (
@@ -230,7 +290,7 @@ export default function Marketplace() {
                                     backgroundColor: p.status === 'AVAILABLE' ? 'rgba(22, 138, 74, 0.1)' : 'rgba(0,0,0,0.05)',
                                     color: p.status === 'AVAILABLE' ? 'var(--color-green-primary)' : 'var(--color-green-dark)'
                                 }}>
-                                    {p.status}
+                                    {p.status === 'AVAILABLE' ? t('in_stock') : t('out_of_stock')}
                                 </div>
                             </div>
 
@@ -241,13 +301,17 @@ export default function Marketplace() {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', fontWeight: 600 }}>
                                     <DollarSign size={18} color="var(--color-green-medium)" /> ₹{p.price} / {p.unit}
                                 </div>
+                                {p.crop && <div style={{ color: 'var(--color-green-dark)', fontSize: '.9rem' }}>{t('crop')} : {p.crop.cropName}{p.crop.variety ? ` · ${p.crop.variety}` : ''}</div>}
                             </div>
 
                             <div style={{ display: 'flex', gap: '12px', borderTop: '1px solid var(--color-green-very-light)', paddingTop: '16px' }}>
-                                <button onClick={() => handleToggleStatus(p.id, p.status)} style={{ flex: 1, padding: '10px', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-dark)', border: 'none', borderRadius: '10px', fontWeight: 700, cursor: 'pointer' }}>
-                                    {p.status === 'AVAILABLE' ? 'Hide' : 'Make Available'}
+                                <button onClick={() => beginEdit(p)} style={{ padding: '10px', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-dark)', border: 'none', borderRadius: '10px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                                    <Edit size={16} /> {t('edit')}
                                 </button>
-                                <button onClick={() => handleDelete(p.id)} style={{ padding: '10px', backgroundColor: '#FFEBEE', color: '#D32F2F', border: 'none', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Delete Listing">
+                                <button onClick={() => handleToggleStatus(p.id, p.status)} style={{ flex: 1, padding: '10px', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-dark)', border: 'none', borderRadius: '10px', fontWeight: 700, cursor: 'pointer' }}>
+                                    {p.status === 'AVAILABLE' ? t('mark_unavailable') : t('mark_available')}
+                                </button>
+                                <button onClick={() => handleDelete(p.id)} style={{ padding: '10px', backgroundColor: '#FFEBEE', color: '#D32F2F', border: 'none', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title={t('delete_listing')}>
                                     <Trash2 size={18} />
                                 </button>
                             </div>

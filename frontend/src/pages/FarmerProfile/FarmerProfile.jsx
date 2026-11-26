@@ -18,7 +18,7 @@ export default function FarmerProfile() {
                 const pRes = await fetch(`${API_BASE_URL}/api/farmers/me`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                if (!pRes.ok) throw new Error('Failed to fetch profile');
+                if (!pRes.ok) throw new Error(t('profile_load_failed'));
                 const pData = await pRes.json();
 
                 const cRes = await fetch(`${API_BASE_URL}/api/crops`, {
@@ -27,26 +27,26 @@ export default function FarmerProfile() {
                 const cData = await cRes.json();
 
                 setFarmerData({
-                    name: pData.user?.name || "Farmer",
+                    name: pData.user?.name || t('farmer'),
                     phone: pData.user?.phone || "",
-                    location: pData.farmLocation || "Not set",
-                    farmSize: pData.farmSize ? `${pData.farmSize} Acres` : "Not set",
-                    primaryCrop: cData.length > 0 ? cData[0].cropName : "No crops",
-                    language: pData.user?.language === 'kn' ? 'Kannada (ಕನ್ನಡ)' : pData.user?.language === 'hi' ? 'Hindi (हिन्दी)' : 'English',
+                    location: pData.farmLocation || t('not_set'),
+                    farmSize: pData.farmSize ? `${pData.farmSize} ${t('acres_label')}` : t('not_set'),
+                    primaryCrop: cData.length > 0 ? cData[0].cropName : t('no_crops'),
+                    language: pData.user?.language === 'kn' ? (lang === 'kn' ? 'ಕನ್ನಡ' : lang === 'hi' ? 'कन्नड़' : 'Kannada') : pData.user?.language === 'hi' ? (lang === 'hi' ? 'हिन्दी' : lang === 'kn' ? 'ಹಿಂದಿ' : 'Hindi') : (lang === 'kn' ? 'ಇಂಗ್ಲಿಷ್' : lang === 'hi' ? 'अंग्रेज़ी' : 'English'),
                     // Fallback to current year if createdAt doesn't exist on user directly (though prisma adds it)
-                    joinDate: "Joined " + (pData.user?.createdAt ? new Date(pData.user.createdAt).getFullYear() : '2024'),
-                    certification: t('fp_verified_badge') || "Verified Organic Farmer"
+                    joinDate: `${t('joined')} ` + (pData.user?.createdAt ? new Date(pData.user.createdAt).getFullYear() : '2024'),
+                    certification: t('fp_verified_badge') || t('pr_verified')
                 });
             } catch (e) {
-                setErrorMsg('Unable to load farmer data.');
+                setErrorMsg(t('unable_load_farmer'));
             } finally {
                 setLoading(false);
             }
         };
         fetchProfile();
-    }, [t]);
+    }, [t, lang]);
 
-    if (loading) return <div style={{ padding: '60px', textAlign: 'center', fontSize: '1.2rem', color: 'var(--color-green-deep)', fontWeight: 600 }}>Loading farmer data...</div>;
+    if (loading) return <div style={{ padding: '60px', textAlign: 'center', fontSize: '1.2rem', color: 'var(--color-green-deep)', fontWeight: 600 }}>{t('loading_farmer_data')}</div>;
     if (errorMsg) return <div style={{ padding: '60px', textAlign: 'center', color: 'red', fontSize: '1.2rem', fontWeight: 600 }}>{errorMsg}</div>;
 
     return (

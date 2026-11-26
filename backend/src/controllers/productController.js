@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../config/db');
 
 // Get farmer's own products
 exports.getMyProducts = async (req, res) => {
@@ -7,7 +6,7 @@ exports.getMyProducts = async (req, res) => {
         const userId = req.user.userId;
         const products = await prisma.product.findMany({
             where: { farmerId: userId },
-            include: { crop: { select: { cropName: true, variety: true } } },
+            include: { crop: { select: { id: true, cropName: true, variety: true, status: true, cultivationArea: true } } },
             orderBy: { createdAt: 'desc' }
         });
         res.json({ success: true, products });
@@ -26,7 +25,7 @@ exports.createProduct = async (req, res) => {
         const unit = (req.body.unit || 'kg').toLowerCase();
         const ALLOWED_UNITS = ['kg', 'tonnes'];
 
-        if (!productName || !quantity || !price) {
+        if (typeof productName !== 'string' || !productName.trim() || quantity === undefined || price === undefined) {
             return res.status(400).json({ success: false, message: "Missing required fields" });
         }
         if (!ALLOWED_UNITS.includes(unit)) {
@@ -36,10 +35,10 @@ exports.createProduct = async (req, res) => {
         const qtyNum = parseFloat(quantity);
         const priceNum = parseFloat(price);
 
-        if (isNaN(qtyNum) || qtyNum <= 0) {
+        if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
             return res.status(400).json({ success: false, message: "Invalid quantity. Must be a positive number (in kg)." });
         }
-        if (isNaN(priceNum) || priceNum < 0) {
+        if (!Number.isFinite(priceNum) || priceNum <= 0) {
             return res.status(400).json({ success: false, message: "Invalid price. Must be a non-negative number (₹ per kg)." });
         }
 
@@ -51,7 +50,7 @@ exports.createProduct = async (req, res) => {
 
         const productData = {
             farmer: { connect: { id: farmerId } },
-            productName,
+            productName: productName.trim(),
             quantity: qtyNum,
             price: priceNum,
             unit,
@@ -78,13 +77,26 @@ exports.updateProduct = async (req, res) => {
     try {
         const farmerId = req.user.userId;
         const { id } = req.params;
-        const { productName, quantity, price, unit, status } = req.body;
+        const { productName, quantity, price, unit, status, cropId } = req.body;
 
         const product = await prisma.product.findFirst({ where: { id, farmerId } });
         if (!product) return res.status(404).json({ success: false, message: "Product not found or unauthorized" });
 
         const updateData = {};
-        if (productName !== undefined) updateData.productName = productName;
+        if (productName !== undefined) {
+            if (typeof productName !== 'string' || !productName.trim()) return res.status(400).json({ success: false, message: 'Product name is required.' });
+            updateData.productName = productName.trim();
+        }
+
+        if (cropId !== undefined) {
+            if (cropId === null || cropId === '') {
+                updateData.crop = { disconnect: true };
+            } else {
+                const crop = await prisma.crop.findFirst({ where: { id: cropId, farmerId } });
+                if (!crop) return res.status(400).json({ success: false, message: 'Select one of your own crops.' });
+                updateData.crop = { connect: { id: cropId } };
+            }
+        }
 
         if (unit !== undefined) {
             const ALLOWED_UNITS = ['kg', 'tonnes'];
@@ -97,13 +109,13 @@ exports.updateProduct = async (req, res) => {
 
         if (quantity !== undefined) {
             const qtyNum = parseFloat(quantity);
-            if (isNaN(qtyNum) || qtyNum < 0) return res.status(400).json({ success: false, message: "Invalid quantity" });
+            if (!Number.isFinite(qtyNum) || qtyNum < 0) return res.status(400).json({ success: false, message: "Invalid quantity" });
             updateData.quantity = qtyNum;
         }
 
         if (price !== undefined) {
             const priceNum = parseFloat(price);
-            if (isNaN(priceNum) || priceNum < 0) return res.status(400).json({ success: false, message: "Invalid price" });
+            if (!Number.isFinite(priceNum) || priceNum <= 0) return res.status(400).json({ success: false, message: "Invalid price" });
             updateData.price = priceNum;
         }
 
@@ -133,6 +145,15 @@ exports.deleteProduct = async (req, res) => {
 
         const product = await prisma.product.findFirst({ where: { id, farmerId } });
         if (!product) return res.status(404).json({ success: false, message: "Product not found or unauthorized" });
+
+        const [cartReferences, orderReferences, watchlistReferences] = await Promise.all([
+            prisma.cartItem.count({ where: { productId: id } }),
+            prisma.orderItem.count({ where: { productId: id } }),
+            prisma.watchlistItem.count({ where: { productId: id } })
+        ]);
+        if (cartReferences || orderReferences || watchlistReferences) {
+            return res.status(409).json({ success: false, message: 'This listing is linked to a cart, order, or buyer watchlist. Mark it unavailable instead to preserve those records.' });
+        }
 
         await prisma.product.delete({ where: { id } });
 

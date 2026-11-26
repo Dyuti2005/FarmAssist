@@ -16,10 +16,14 @@ export default function Assistant() {
     const [conversations, setConversations] = useState([]);
     const [activeConvId, setActiveConvId] = useState(null);
     const [loading, setLoading] = useState(false);
-    const [newChatLang, setNewChatLang] = useState('en');
     const { lang, t } = useLanguage();
+    const [newChatLang, setNewChatLang] = useState(lang);
     const { isListening, error: voiceError, startListening, stopListening } = useVoiceInput();
     const { isSpeaking, activeMessageId, error: speechError, speak, stopSpeech, clearError } = useSpeechSynthesis();
+
+    useEffect(() => {
+        setNewChatLang(lang);
+    }, [lang]);
 
     const SUGGESTED_QUESTIONS = [
         t('suggested_q1') || "What is the pest risk today?",
@@ -80,7 +84,7 @@ export default function Assistant() {
                         const newRes = await fetch(`${API_BASE_URL}/api/ai/conversations`, {
                             method: 'POST',
                             headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ title: 'General Farm Chat' })
+                            body: JSON.stringify({ title: t('general_farm_chat'), language: lang })
                         });
                         const newData = await newRes.json();
                         if (newData.success) {
@@ -204,7 +208,7 @@ export default function Assistant() {
                                     onChange={(e) => setNewChatLang(e.target.value)}
                                     style={{ padding: '4px 8px', borderRadius: '8px', border: '1px solid var(--color-green-very-light)', fontSize: '0.8rem', color: 'var(--color-green-dark)', backgroundColor: 'var(--color-bg-lightest)', outline: 'none', cursor: 'pointer' }}
                                 >
-                                    <option value="en">EN</option>
+                                    <option value="en">English</option>
                                     <option value="kn">ಕನ್ನಡ</option>
                                     <option value="hi">हिन्दी</option>
                                 </select>
@@ -216,7 +220,7 @@ export default function Assistant() {
                                         const res = await fetch(`${API_BASE_URL}/api/ai/conversations`, {
                                             method: 'POST',
                                             headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-                                            body: JSON.stringify({ title: `Chat ${new Date().toLocaleDateString()}`, language: newChatLang })
+                                            body: JSON.stringify({ title: `${t('recent_chats')} ${new Date().toLocaleDateString()}`, language: newChatLang })
                                         });
                                         const data = await res.json();
                                         if (data.success) {
@@ -235,7 +239,7 @@ export default function Assistant() {
                                         {c.title}
                                         <span style={{ fontSize: '0.65rem', padding: '2px 6px', backgroundColor: 'rgba(0,0,0,0.1)', borderRadius: '4px' }}>{c.language ? c.language.toUpperCase() : 'EN'}</span>
                                     </div>
-                                    <button onClick={(e) => { e.stopPropagation(); deleteConversation(c.id); }} style={{ background: 'transparent', border: 'none', color: activeConvId === c.id ? 'rgba(255,255,255,0.7)' : '#D32F2F', cursor: 'pointer', padding: '4px' }}>x</button>
+                                    <button aria-label={t('delete_chat')} title={t('delete_chat')} onClick={(e) => { e.stopPropagation(); deleteConversation(c.id); }} style={{ background: 'transparent', border: 'none', color: activeConvId === c.id ? 'rgba(255,255,255,0.7)' : '#D32F2F', cursor: 'pointer', padding: '4px' }}>×</button>
                                 </div>
                             ))}
                         </div>
@@ -326,7 +330,7 @@ export default function Assistant() {
                     {(voiceError || speechError) && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#FFEBEE', color: '#D32F2F', padding: '8px 32px', fontSize: '0.85rem', fontWeight: 600, borderTop: '1px solid #FFCDD2' }}>
                             <span>{voiceError || speechError}</span>
-                            {speechError && <button onClick={clearError} style={{ background: 'transparent', border: 'none', color: '#D32F2F', cursor: 'pointer' }}>x</button>}
+                            {speechError && <button aria-label={t('close')} onClick={clearError} style={{ background: 'transparent', border: 'none', color: '#D32F2F', cursor: 'pointer' }}>×</button>}
                         </div>
                     )}
                     <div style={{ padding: '20px 32px', borderTop: '1px solid var(--color-green-very-light)', backgroundColor: 'var(--color-white)', display: 'flex', alignItems: 'center', gap: '16px' }}>

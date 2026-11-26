@@ -4,23 +4,22 @@ import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 
 export default function Onboarding() {
-    const { t, lang, setLanguage } = useLanguage();
+    const { t, lang, setLang: setLanguage } = useLanguage();
     const [step, setStep] = useState(1);
     const navigate = useNavigate();
 
     const [profileData, setProfileData] = useState({
-        farmLocation: "Sehore, Madhya Pradesh",
-        farmSize: "5",
-        soilType: "black_cotton",
-        irrigationType: "drip"
+        farmLocation: "",
+        farmSize: "",
+        soilType: "",
+        irrigationType: ""
     });
 
     const [cropData, setCropData] = useState({
-        cropName: "Premium Sharbati Wheat",
-        variety: "Sharbati 306",
-        sowingDate: "2023-11",
-        expectedHarvestDate: "2024-03",
-        quantity: 1000,
+        cropName: "",
+        variety: "",
+        sowingDate: "",
+        expectedHarvestDate: "",
         status: "PLANTED"
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -34,7 +33,7 @@ export default function Onboarding() {
             setErrorMsg('');
             try {
                 const token = localStorage.getItem('fc_token');
-                if (!token) throw new Error('Not authenticated');
+                if (!token) throw new Error(t('not_authenticated'));
 
                 // 1. Update Profile
                 const profileRes = await fetch(`${API_BASE_URL}/api/farmers/me`, {
@@ -42,26 +41,27 @@ export default function Onboarding() {
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
                     body: JSON.stringify(profileData)
                 });
-                if (!profileRes.ok) throw new Error('Failed to save profile');
+                if (!profileRes.ok) throw new Error(t('failed_save_profile'));
 
-                // 2. Create Primary Crop
-                const cropRes = await fetch(`${API_BASE_URL}/api/crops`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                    body: JSON.stringify({
-                        cropName: cropData.cropName,
-                        variety: cropData.variety,
-                        sowingDate: cropData.sowingDate ? `${cropData.sowingDate}-01T00:00:00Z` : null,
-                        expectedHarvestDate: cropData.expectedHarvestDate ? `${cropData.expectedHarvestDate}-01T00:00:00Z` : null,
-                        quantity: 1000,
-                        status: "PLANTED"
-                    })
-                });
-                if (!cropRes.ok) throw new Error('Failed to save crop');
+                // Save a crop only when the farmer entered an actual crop name.
+                if (cropData.cropName.trim()) {
+                    const cropRes = await fetch(`${API_BASE_URL}/api/crops`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                        body: JSON.stringify({
+                            cropName: cropData.cropName.trim(),
+                            variety: cropData.variety.trim() || null,
+                            sowingDate: cropData.sowingDate ? `${cropData.sowingDate}-01T00:00:00Z` : null,
+                            expectedHarvestDate: cropData.expectedHarvestDate ? `${cropData.expectedHarvestDate}-01T00:00:00Z` : null,
+                            status: cropData.status
+                        })
+                    });
+                    if (!cropRes.ok) throw new Error(t('crop_save_error'));
+                }
 
                 navigate('/dashboard');
             } catch (err) {
-                setErrorMsg(err.message);
+                setErrorMsg(t('failed_save_profile'));
                 setIsSubmitting(false);
             }
         }
@@ -122,14 +122,14 @@ export default function Onboarding() {
                         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 1fr) minmax(250px, 1fr)', gap: '32px' }}>
                             <div>
                                 <label style={labelStyle}>{t('ob_farmer_name') || "Farmer Name"}</label>
-                                <input style={{ ...inputStyle, backgroundColor: '#F8FAF8', color: 'var(--color-green-medium)' }} value="Ram Singh" readOnly />
+                                <input style={{ ...inputStyle, backgroundColor: '#F8FAF8', color: 'var(--color-green-medium)' }} value={t('farmer') || 'Farmer'} readOnly />
                             </div>
                             <div>
                                 <label style={labelStyle}>{t('ob_language') || "Preferred Language"}</label>
                                 <select style={inputStyle} value={lang} onChange={(e) => setLanguage(e.target.value)}>
-                                    <option value="en">English</option>
-                                    <option value="kn">ಕನ್ನಡ (Kannada)</option>
-                                    <option value="hi">हिन्दी (Hindi)</option>
+                                    <option value="en">{t('english')}</option>
+                                    <option value="kn">{t('kannada')}</option>
+                                    <option value="hi">{t('hindi')}</option>
                                 </select>
                             </div>
                         </div>
@@ -143,15 +143,12 @@ export default function Onboarding() {
                             </div>
                             <div>
                                 <label style={labelStyle}>{t('ob_farm_size') || "Farm Size"}</label>
-                                <select style={inputStyle} value={profileData.farmSize} onChange={(e) => setProfileData({ ...profileData, farmSize: e.target.value })}>
-                                    <option value="5">{t('ob_opt_acres5') || "5 Acres"}</option>
-                                    <option value="10">{t('ob_opt_acres10') || "10 Acres"}</option>
-                                    <option value="15">{t('ob_opt_acres15') || "15 Acres"}</option>
-                                </select>
+                                <input type="number" min="0.01" step="0.01" style={inputStyle} value={profileData.farmSize} onChange={(e) => setProfileData({ ...profileData, farmSize: e.target.value })} />
                             </div>
                             <div>
                                 <label style={labelStyle}>{t('ob_soil_type') || "Soil Type"}</label>
                                 <select style={inputStyle} value={profileData.soilType} onChange={(e) => setProfileData({ ...profileData, soilType: e.target.value })}>
+                                    <option value="">{t('select_option') || "Select an option"}</option>
                                     <option value="black_cotton">{t('ob_opt_black_cotton') || "Black Cotton Soil"}</option>
                                     <option value="alluvial">{t('ob_opt_alluvial') || "Alluvial Soil"}</option>
                                     <option value="red_laterite">{t('ob_opt_red_laterite') || "Red Laterite Soil"}</option>
@@ -160,6 +157,7 @@ export default function Onboarding() {
                             <div>
                                 <label style={labelStyle}>{t('ob_irrigation') || "Irrigation Method"}</label>
                                 <select style={inputStyle} value={profileData.irrigationType} onChange={(e) => setProfileData({ ...profileData, irrigationType: e.target.value })}>
+                                    <option value="">{t('select_option') || "Select an option"}</option>
                                     <option value="drip">{t('ob_opt_drip') || "Drip Irrigation"}</option>
                                     <option value="rainfed">{t('ob_opt_rainfed') || "Rainfed"}</option>
                                     <option value="canal">{t('ob_opt_canal') || "Canal Irrigation"}</option>
@@ -252,7 +250,7 @@ export default function Onboarding() {
                                 transition: 'all 0.2s'
                             }}
                         >
-                            {isSubmitting ? 'Saving...' : (step < 4 ? (t('ob_continue') || "Continue") : (t('ob_finish') || "Finish"))}
+                            {isSubmitting ? t('save_failed') : (step < 4 ? (t('ob_continue') || "Continue") : (t('ob_finish') || "Finish"))}
                         </button>
                     </div>
                     {errorMsg && <div style={{ color: 'red', marginTop: '16px', textAlign: 'right' }}>{errorMsg}</div>}

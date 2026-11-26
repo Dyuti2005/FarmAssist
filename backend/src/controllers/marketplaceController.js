@@ -1,5 +1,40 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../config/db');
+
+const getCategory = (name = '') => {
+    const value = name.toLowerCase();
+    if (/wheat|rice|maize|corn|grain/.test(value)) return 'Grains';
+    if (/chickpea|dal|pulse|lentil|gram/.test(value)) return 'Pulses';
+    if (/mustard|chili|chilli|cardamom|spice|turmeric/.test(value)) return 'Spices';
+    if (/soybean|sunflower|oilseed/.test(value)) return 'Oilseeds';
+    if (/apple|mango|tomato|onion|potato|grape|fruit|vegetable/.test(value)) return 'Fruits & Veg';
+    if (/cotton|jute/.test(value)) return 'Fibers';
+    return 'Other';
+};
+
+const listingInclude = {
+    farmer: {
+        select: {
+            id: true,
+            name: true,
+            farmerProfile: { select: { farmLocation: true, farmSize: true } }
+        }
+    },
+    crop: {
+        select: {
+            id: true,
+            cropName: true,
+            variety: true,
+            cultivationArea: true,
+            soilType: true,
+            irrigationMethod: true,
+            status: true,
+            sowingDate: true,
+            actualHarvestDate: true,
+            expectedHarvestDate: true,
+            passports: { select: { blockchainStatus: true } }
+        }
+    }
+};
 
 // Get Marketplace listings
 exports.getMarketplace = async (req, res) => {
@@ -12,16 +47,19 @@ exports.getMarketplace = async (req, res) => {
             return res.status(403).json({ success: false, message: "Unauthorized access. Only buyers can view marketplace." });
         }
 
-        const filters = {
-            status: "AVAILABLE" // Only return available items
-        };
-
-        if (search) {
-            filters.productName = { contains: search, mode: 'insensitive' };
+        const conditions = [];
+        const filters = { status: 'AVAILABLE', quantity: { gt: 0 } };
+        if (search?.trim()) {
+            const term = search.trim();
+            conditions.push({
+                OR: [
+                    { productName: { contains: term, mode: 'insensitive' } },
+                    { crop: { is: { cropName: { contains: term, mode: 'insensitive' } } } },
+                    { crop: { is: { variety: { contains: term, mode: 'insensitive' } } } }
+                ]
+            });
         }
 
-        // You could add a category column onto Product, but for now we search productName/category dynamically if desired
-        // If category is provided and not 'All', we can do a naive name search since category isn't in DB yet.
         if (category && category !== 'All') {
             const catMap = {
                 'Grains': ['wheat', 'rice', 'maize', 'corn', 'grain'],
@@ -34,42 +72,20 @@ exports.getMarketplace = async (req, res) => {
 
             const keywords = catMap[category] || [];
             if (keywords.length > 0) {
-                // If there's a search term, we combine them. If not, just filter by category keywords
-                const categoryConditions = keywords.map(kw => ({ productName: { contains: kw, mode: 'insensitive' } }));
-                if (filters.productName) {
-                    filters.AND = [
-                        { productName: filters.productName },
-                        { OR: categoryConditions }
-                    ];
-                    delete filters.productName;
-                } else {
-                    filters.OR = categoryConditions;
-                }
+                const categoryConditions = keywords.flatMap((keyword) => [
+                    { productName: { contains: keyword, mode: 'insensitive' } },
+                    { crop: { is: { cropName: { contains: keyword, mode: 'insensitive' } } } }
+                ]);
+                conditions.push({ OR: categoryConditions });
             }
         }
+        if (conditions.length) filters.AND = conditions;
 
         // Fetch products, hiding sensitive farmer data. Just include basic farmer profile info needed for UI.
         const products = await prisma.product.findMany({
             where: filters,
             include: {
-                farmer: {
-                    select: {
-                        name: true,
-                        farmerProfile: {
-                            select: {
-                                farmLocation: true,
-                            }
-                        }
-                    }
-                },
-                crop: {
-                    select: {
-                        cropName: true,
-                        variety: true,
-                        actualHarvestDate: true,
-                        expectedHarvestDate: true
-                    }
-                }
+                ...listingInclude
             },
             orderBy: { createdAt: 'desc' }
         });
@@ -78,15 +94,27 @@ exports.getMarketplace = async (req, res) => {
         const formatted = products.map(p => ({
             id: p.id,
             title: p.productName,
-            category: 'Category', // We don't have this field in DB yet, inferred on frontend or updated later
+            category: getCategory(p.crop?.cropName || p.productName),
             price: p.price ? `₹${p.price}/${p.unit}` : 'Contact for price',
+            unit: p.unit,
+            priceValue: p.price,
             qty: `${p.quantity} ${p.unit}`,
+            quantity: p.quantity,
+            status: p.status,
             loc: p.farmer?.farmerProfile?.farmLocation || 'Unknown Location',
             farmer: p.farmer?.name || 'Verified Farmer',
+            farmerId: p.farmerId,
+            farmSize: p.farmer?.farmerProfile?.farmSize || null,
+            cropId: p.crop?.id || null,
+            cropName: p.crop?.cropName || null,
             grade: p.crop?.variety || 'Standard',
+            cultivationArea: p.crop?.cultivationArea ?? null,
+            soilType: p.crop?.soilType || null,
+            irrigationMethod: p.crop?.irrigationMethod || null,
+            growthStage: p.crop?.status || null,
+            sowingDate: p.crop?.sowingDate || null,
             harvestDate: p.crop?.actualHarvestDate ? new Date(p.crop.actualHarvestDate).toLocaleDateString() : (p.crop?.expectedHarvestDate ? new Date(p.crop.expectedHarvestDate).toLocaleDateString() : 'N/A'),
-            verified: true, // Mock verified logic based on blockchain could be done later
-            img: '/images/pulses.jpg' // Placeholder image
+            verified: Boolean(p.crop?.passports?.some(passport => passport.blockchainStatus === 'VERIFIED'))
         }));
 
         res.json({ success: true, products: formatted });
@@ -106,28 +134,8 @@ exports.getProductById = async (req, res) => {
         }
 
         const p = await prisma.product.findFirst({
-            where: { id, status: "AVAILABLE" },
-            include: {
-                farmer: {
-                    select: {
-                        name: true,
-                        farmerProfile: {
-                            select: {
-                                farmLocation: true,
-                                farmSize: true
-                            }
-                        }
-                    }
-                },
-                crop: {
-                    select: {
-                        cropName: true,
-                        variety: true,
-                        actualHarvestDate: true,
-                        expectedHarvestDate: true
-                    }
-                }
-            }
+            where: { id, status: 'AVAILABLE', quantity: { gt: 0 } },
+            include: listingInclude
         });
 
         if (!p) {
@@ -137,17 +145,25 @@ exports.getProductById = async (req, res) => {
         const formatted = {
             id: p.id,
             title: p.productName,
-            category: 'Category',
+            category: getCategory(p.crop?.cropName || p.productName),
             price: p.price,
             unit: p.unit,
             quantity: p.quantity,
+            status: p.status,
             loc: p.farmer?.farmerProfile?.farmLocation || 'Unknown Location',
             farmSize: p.farmer?.farmerProfile?.farmSize || 'N/A',
             farmer: p.farmer?.name || 'Verified Farmer',
+            farmerId: p.farmerId,
+            cropId: p.crop?.id || null,
+            cropName: p.crop?.cropName || null,
             variety: p.crop?.variety || 'Standard',
+            cultivationArea: p.crop?.cultivationArea ?? null,
+            soilType: p.crop?.soilType || null,
+            irrigationMethod: p.crop?.irrigationMethod || null,
+            growthStage: p.crop?.status || null,
+            sowingDate: p.crop?.sowingDate || null,
             harvestDate: p.crop?.actualHarvestDate ? new Date(p.crop.actualHarvestDate).toLocaleDateString() : (p.crop?.expectedHarvestDate ? new Date(p.crop.expectedHarvestDate).toLocaleDateString() : 'N/A'),
-            img: '/images/pulses.jpg',
-            description: `Quality ${p.productName} directly from ${p.farmer?.farmerProfile?.farmLocation || 'our network farms'}. This produce aligns with standard marketplace grade.`
+            verified: Boolean(p.crop?.passports?.some(passport => passport.blockchainStatus === 'VERIFIED'))
         };
 
         res.json({ success: true, product: formatted });

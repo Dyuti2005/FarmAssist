@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Mic, ArrowRight, Sun, Leaf, ShoppingBag, ShieldCheck, ShoppingCart, Activity, MapPin, Bell, User, Lightbulb } from 'lucide-react';
+import { Mic, ArrowRight, Sun, Leaf, ShoppingBag, ShieldCheck, ShoppingCart, Activity, MapPin, Bell, User, Plus } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
+import { formatFarmSize } from '../../utils/farmSize.js';
 
 export default function Dashboard() {
     const { t } = useLanguage();
@@ -11,6 +12,7 @@ export default function Dashboard() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        const controller = new AbortController();
         const fetchData = async () => {
             try {
                 const token = localStorage.getItem('fc_token');
@@ -18,52 +20,69 @@ export default function Dashboard() {
                     setLoading(false);
                     return;
                 }
-                const pRes = await fetch(`${API_BASE_URL}/api/farmers/me`, { headers: { 'Authorization': `Bearer ${token}` } });
-                const cRes = await fetch(`${API_BASE_URL}/api/crops`, { headers: { 'Authorization': `Bearer ${token}` } });
-                if (pRes.ok && cRes.ok) {
-                    const profile = await pRes.json();
-                    const crops = await cRes.json();
-
-                    let twin = null;
-                    let insight = null;
-
-                    if (crops.length > 0) {
-                        try {
-                            const tRes = await fetch(`${API_BASE_URL}/api/digital-twin/${crops[0].id}`, { headers: { 'Authorization': `Bearer ${token}` } });
-                            if (tRes.ok) twin = await tRes.json();
-
-                            const iRes = await fetch(`${API_BASE_URL}/api/digital-twin/${crops[0].id}/insights`, { headers: { 'Authorization': `Bearer ${token}` } });
-                            if (iRes.ok) {
-                                const iData = await iRes.json();
-                                if (iData.success && iData.insights.length > 0) {
-                                    insight = iData.insights[0].insight;
-                                }
-                            }
-                        } catch (e) {
-                            console.error(e);
-                        }
-                    }
-
-                    setFarmerData({ profile, crops, twin, insight });
+                const requestOptions = {
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    signal: controller.signal
+                };
+                const [pRes, cRes] = await Promise.all([
+                    fetch(`${API_BASE_URL}/api/farmers/me`, requestOptions),
+                    fetch(`${API_BASE_URL}/api/crops`, requestOptions)
+                ]);
+                if (!pRes.ok || !cRes.ok) {
+                    throw new Error(`Farmer profile or crops request failed (${pRes.status}, ${cRes.status}).`);
                 }
-            } catch (e) { console.error(e); }
-            setLoading(false);
+                const [profile, crops] = await Promise.all([pRes.json(), cRes.json()]);
+                if (controller.signal.aborted) return;
+
+                setFarmerData({ profile, crops, insight: null });
+                setLoading(false);
+
+                if (crops.length > 0) {
+                    try {
+                        const iRes = await fetch(`${API_BASE_URL}/api/digital-twin/${crops[0].id}/insights`, requestOptions);
+                        if (!iRes.ok) throw new Error(`Farm insights request failed (${iRes.status}).`);
+                        const iData = await iRes.json();
+                        const insight = iData.success
+                            ? iData.insights?.find((item) => item.type !== 'info')?.message || null
+                            : null;
+                        if (!controller.signal.aborted) {
+                            setFarmerData((currentData) => currentData ? { ...currentData, insight } : currentData);
+                        }
+                    } catch (error) {
+                        if (error.name !== 'AbortError') console.error('Could not load farm insights:', error);
+                    }
+                }
+            } catch (error) {
+                if (error.name !== 'AbortError') console.error('Could not load farmer dashboard:', error);
+            } finally {
+                if (!controller.signal.aborted) setLoading(false);
+            }
         };
         fetchData();
+        return () => controller.abort();
     }, []);
 
-    if (loading) return <div style={{ padding: '60px', textAlign: 'center', fontSize: '1.2rem', color: 'var(--color-green-deep)', fontWeight: 600 }}>{t('loading_dashboard') || 'Loading dashboard...'}</div>;
+    if (loading) return (
+        <div className="farmer-loading-skeleton dashboard-loading" role="status" aria-label={t('loading_dashboard')}>
+            <div className="skeleton-heading" />
+            <div className="skeleton-summary-grid">{Array.from({ length: 4 }, (_, index) => <div className="skeleton-card" key={index} />)}</div>
+            <div className="skeleton-content-grid"><div className="skeleton-panel" /><div className="skeleton-panel" /></div>
+            <span className="visually-hidden">{t('loading_dashboard') || 'Loading dashboard...'}</span>
+        </div>
+    );
 
     const firstName = farmerData?.profile?.user?.name ? farmerData.profile.user.name.split(' ')[0] : t('farmer') || 'Farmer';
-    const primaryCrop = farmerData?.crops?.length > 0 ? farmerData.crops[0].cropName : t('wheat') || 'Wheat';
-    const farmSize = farmerData?.profile?.farmSize ? `${farmerData.profile.farmSize} ${t('acres') || 'Acres'}` : t('acres_5') || '5 Acres';
+    const activeCrop = farmerData?.crops?.[0];
+    const primaryCrop = activeCrop?.cropName || t('crop_empty_title');
+    const stageLabel = activeCrop?.status ? t(`stage_${activeCrop.status.toLowerCase()}`) || activeCrop.status : t('data_not_available');
+    const farmSize = formatFarmSize(farmerData?.profile?.farmSize, t('acres') || 'acres');
 
 
     return (
-        <div style={{ width: '100%', maxWidth: '1280px', margin: '0 auto', padding: '32px 24px 120px 24px', boxSizing: 'border-box' }}>
+        <div className="farmer-dashboard-page" style={{ width: '100%', maxWidth: '1280px', margin: '0 auto', padding: '32px 24px', boxSizing: 'border-box' }}>
 
             {/* 1. HEADER */}
-            <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+            <header className="farmer-dashboard-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
                 <div>
                     <h1 style={{ color: 'var(--color-green-deep)', fontSize: '1.6rem', fontWeight: 800 }}>{t('good_morning')}, {firstName}</h1>
                     <p style={{ color: 'var(--color-green-dark)', fontSize: '0.95rem', fontWeight: 500, marginTop: '4px' }}>{t('farm_overview_subtitle')}</p>
@@ -81,8 +100,13 @@ export default function Dashboard() {
                 </div>
             </header>
 
+            <Link to="/my-crops?action=add" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, background: 'linear-gradient(110deg, var(--color-green-deep), var(--color-green-primary))', color: '#fff', textDecoration: 'none', borderRadius: 18, padding: '18px 22px', marginBottom: 26, boxShadow: '0 8px 20px rgba(0, 90, 50, .14)' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 12, fontWeight: 850, fontSize: 'clamp(1rem, 3vw, 1.15rem)' }}><Leaf size={22} /> {t('my_crops_add')}</span>
+                <span aria-hidden="true" style={{ display: 'grid', placeItems: 'center', width: 38, height: 38, borderRadius: 12, background: 'rgba(255,255,255,.16)' }}><Plus size={22} /></span>
+            </Link>
+
             {/* 2. FARM STATUS */}
-            <div style={{
+            <div className="farmer-dashboard-summary-grid" style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
                 gap: '24px',
@@ -100,18 +124,18 @@ export default function Dashboard() {
                 </div>
                 <div style={{ backgroundColor: 'var(--color-white)', padding: '16px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 2px 12px rgba(0,0,0,0.02)' }}>
                     <Sun color="var(--color-green-primary)" size={20} style={{ marginBottom: '12px' }} />
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-green-medium)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{t('season')}</div>
-                    <div style={{ fontSize: '1.05rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{t('kharif')}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--color-green-medium)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{t('cultivation_area')}</div>
+                    <div style={{ fontSize: '1.05rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{activeCrop?.cultivationArea != null ? `${activeCrop.cultivationArea} ${t('acres')}` : t('data_not_available')}</div>
                 </div>
                 <div style={{ backgroundColor: 'var(--color-white)', padding: '16px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 2px 12px rgba(0,0,0,0.02)' }}>
                     <ShieldCheck color="var(--color-green-primary)" size={20} style={{ marginBottom: '12px' }} />
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-green-medium)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{t('farm_status')}</div>
-                    <div style={{ fontSize: '1.05rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{t('healthy')}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--color-green-medium)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{t('growth_stage')}</div>
+                    <div style={{ fontSize: '1.05rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{stageLabel}</div>
                 </div>
             </div>
 
             {/* DESKTOP SPLIT: Digital Twin & Insight */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '32px', marginBottom: '32px' }}>
+            <div className="farmer-dashboard-feature-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '32px', marginBottom: '32px' }}>
 
                 {/* 3. DIGITAL TWIN - PREVIEW ONLY */}
                 <div style={{ backgroundColor: 'var(--color-white)', borderRadius: '20px', padding: '24px', boxShadow: '0 4px 16px rgba(0, 90, 50, 0.04)', border: '1px solid var(--color-green-very-light)', display: 'flex', flexDirection: 'column' }}>
@@ -137,11 +161,11 @@ export default function Dashboard() {
                             </div>
                             <div>
                                 <div style={{ fontSize: '0.75rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('soil')}</div>
-                                <div style={{ fontSize: '0.95rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{farmerData?.twin?.soilStatus || t('data_not_available') || 'Data not available'}</div>
+                                <div style={{ fontSize: '0.95rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{activeCrop?.soilType ? t(`soil_${activeCrop.soilType}`) || activeCrop.soilType : t('data_not_available')}</div>
                             </div>
                             <div>
                                 <div style={{ fontSize: '0.75rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('health')}</div>
-                                <div style={{ fontSize: '0.95rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{farmerData?.twin?.healthScore ? `${farmerData.twin.healthScore}%` : t('data_not_available') || 'Data not available'}</div>
+                                <div style={{ fontSize: '0.95rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{stageLabel}</div>
                             </div>
                         </div>
                     </div>
@@ -160,7 +184,7 @@ export default function Dashboard() {
                                 {t('todays_insight')}
                             </h2>
                             <p style={{ color: 'var(--color-green-dark)', fontSize: '0.95rem', lineHeight: 1.6, fontWeight: 500 }}>
-                                {farmerData?.insight || t('insight_fallback') || "Data not available. Please verify crop information in your passport."}
+                                {farmerData?.insight || t('insight_fallback') || t('data_not_available')}
                             </p>
                         </div>
                     </div>
@@ -168,7 +192,7 @@ export default function Dashboard() {
             </div>
 
             {/* 5. MAIN ACTIONS */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '24px' }}>
+            <div className="farmer-dashboard-actions" style={{ display: 'grid', gap: '24px' }}>
                 <Link to="/sell" style={{ backgroundColor: 'var(--color-white)', padding: '24px 20px', borderRadius: '16px', color: 'var(--color-green-deep)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.03)', border: '1px solid var(--color-green-very-light)', transition: 'transform 0.2s' }}>
                     <div style={{ backgroundColor: 'var(--color-green-very-light)', padding: '14px', borderRadius: '12px' }}>
                         <ShoppingBag size={26} color="var(--color-green-primary)" />

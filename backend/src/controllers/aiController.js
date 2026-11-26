@@ -16,16 +16,12 @@ exports.chat = async (req, res) => {
         const profile = await prisma.farmerProfile.findUnique({ where: { userId } });
         if (!profile) return res.status(403).json({ message: "Farmer context not found." });
 
-        // 2. Get active crop and twin
-        const crop = await prisma.crop.findFirst({ where: { farmerId: userId }, orderBy: { createdAt: 'desc' } });
-        let twinData = null, insights = [];
+        // 2. Load the farmer's latest crop and complete crop list.
+        const crops = await prisma.crop.findMany({ where: { farmerId: userId }, orderBy: { createdAt: 'desc' } });
+        const crop = crops[0];
+        let insights = [];
 
         if (crop) {
-            twinData = await prisma.digitalTwinProfile.findUnique({
-                where: { cropId: crop.id },
-                include: { activities: { orderBy: { date: 'desc' }, take: 3 } }
-            });
-
             // 3. Reconstruct Weather Context natively without hitting endpoint loopback
             let weatherData = null;
             if (profile.farmLocation) {
@@ -54,24 +50,28 @@ exports.chat = async (req, res) => {
                 } catch (e) { console.error("Weather unreachable in AI controller"); }
             }
 
-            if (twinData) {
-                insights = generateInsights(twinData, weatherData, crop).filter(i => i.type !== 'info');
-            }
+            insights = generateInsights({ activities: [] }, weatherData, crop).filter(i => i.type !== 'info');
 
             const contextData = {
                 location: profile.farmLocation,
                 farmSize: profile.farmSize,
                 cropName: crop.cropName,
+                crops: crops.map(({ cropName, variety, cultivationArea, soilType, irrigationMethod, status, sowingDate, expectedHarvestDate }) => ({
+                    cropName, variety, cultivationArea, soilType, irrigationMethod, growthStage: status, sowingDate, expectedHarvestDate
+                })),
+                farmSoilType: crop.soilType,
+                irrigationMethod: crop.irrigationMethod,
+                cultivationArea: crop.cultivationArea,
+                growthStage: crop.status,
                 weather: weatherData,
-                soilPh: twinData?.soilPh || null,
-                soilN: twinData?.soilN || null,
-                soilP: twinData?.soilP || null,
-                soilK: twinData?.soilK || null,
+                soilPh: null,
+                soilN: null,
+                soilP: null,
+                soilK: null,
                 insights: insights
             };
 
-            console.log("\n[VERIFICATION] AI Context Assembled Backend-Side:");
-            console.log(JSON.stringify(contextData, null, 2));
+            console.info('Loaded saved farmer crop details for AI context.');
 
             const aiResponse = await askTwinAI(message, contextData);
 
@@ -205,8 +205,23 @@ exports.addMessage = async (req, res) => {
                 const previousMessages = rawPrevMessages.slice(0, -1);
 
                 // Simplified context fetch for this phase
-                const profile = await prisma.farmerProfile.findUnique({ where: { userId } });
-                const contextData = { location: profile?.farmLocation || "Unknown", language: conv.language };
+                const [profile, crops] = await Promise.all([
+                    prisma.farmerProfile.findUnique({ where: { userId } }),
+                    prisma.crop.findMany({ where: { farmerId: userId }, orderBy: { createdAt: 'desc' } })
+                ]);
+                const contextData = {
+                    location: profile?.farmLocation || "Unknown",
+                    farmSize: profile?.farmSize || null,
+                    language: conv.language,
+                    cropName: crops[0]?.cropName || null,
+                    farmSoilType: crops[0]?.soilType || null,
+                    irrigationMethod: crops[0]?.irrigationMethod || null,
+                    cultivationArea: crops[0]?.cultivationArea ?? null,
+                    growthStage: crops[0]?.status || null,
+                    crops: crops.map(({ cropName, variety, cultivationArea, soilType, irrigationMethod, status, sowingDate, expectedHarvestDate }) => ({
+                        cropName, variety, cultivationArea, soilType, irrigationMethod, growthStage: status, sowingDate, expectedHarvestDate
+                    }))
+                };
 
                 aiResponse = await askTwinAI(message, contextData, previousMessages);
             } catch (e) {

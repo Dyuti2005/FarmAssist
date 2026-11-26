@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Filter, Heart, MapPin, Package, SlidersHorizontal, ShieldCheck, Calendar } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getProductImage } from '../../utils/imageMapper';
 import { sanitizeProductsList } from '../../utils/dataCleaner';
 import { useLanguage } from '../../context/LanguageContext';
@@ -12,6 +12,9 @@ export default function BuyerMarketplace() {
     const [category, setCategory] = useState('All');
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [watchlistedIds, setWatchlistedIds] = useState(new Set());
+    const [actionError, setActionError] = useState('');
+    const navigate = useNavigate();
 
     const categories = ['All', 'Grains', 'Pulses', 'Spices', 'Oilseeds', 'Fruits & Veg'];
 
@@ -28,9 +31,8 @@ export default function BuyerMarketplace() {
 
                 const res = await fetch(url, { headers: { 'Authorization': `Bearer ${token}` } });
                 const data = await res.json();
-                if (data.success) {
-                    setProducts(sanitizeProductsList(data.products));
-                }
+                if (!res.ok || !data.success) throw new Error(t('failed_load_listings'));
+                setProducts(sanitizeProductsList(data.products));
             } catch (e) {
                 console.error("Fetch marketplace failed:", e);
             } finally {
@@ -45,6 +47,55 @@ export default function BuyerMarketplace() {
         return () => clearTimeout(debounce);
     }, [search, category]);
 
+    useEffect(() => {
+        const token = localStorage.getItem('fc_token');
+        fetch(`${API_BASE_URL}/api/watchlist`, { headers: { Authorization: `Bearer ${token}` } })
+            .then(async (response) => {
+                const data = await response.json();
+                if (response.ok && data.success) setWatchlistedIds(new Set(data.items.map((item) => item.productId)));
+            })
+            .catch(() => {});
+    }, []);
+
+    const toggleWatchlist = async (productId) => {
+        const token = localStorage.getItem('fc_token');
+        const isSaved = watchlistedIds.has(productId);
+        setActionError('');
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/watchlist${isSaved ? `/${encodeURIComponent(productId)}` : ''}`, {
+                method: isSaved ? 'DELETE' : 'POST',
+                headers: { Authorization: `Bearer ${token}`, ...(isSaved ? {} : { 'Content-Type': 'application/json' }) },
+                ...(!isSaved ? { body: JSON.stringify({ productId }) } : {})
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(t('could_not_update_watchlist'));
+            setWatchlistedIds((current) => {
+                const next = new Set(current);
+                if (isSaved) next.delete(productId);
+                else next.add(productId);
+                return next;
+            });
+        } catch (error) {
+            setActionError(error.message);
+        }
+    };
+
+    const addToCart = async (item) => {
+        setActionError('');
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/cart`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${localStorage.getItem('fc_token')}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ productId: item.id, quantity: Math.min(1, item.quantity) })
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(t('could_not_add_cart'));
+            navigate('/cart');
+        } catch (error) {
+            setActionError(error.message);
+        }
+    };
+
     const filtered = products;
 
     return (
@@ -55,6 +106,7 @@ export default function BuyerMarketplace() {
                     <p style={{ color: 'var(--color-green-dark)', fontSize: '1.05rem', fontWeight: 500 }}>{t('browse_produce_desc') || 'Discover quality agricultural produce direct from farmers.'}</p>
                 </div>
             </div>
+            {actionError && <div role="alert" style={{ marginBottom: 18, padding: 12, borderRadius: 10, background: '#FFEBEE', color: '#A32222' }}>{actionError}</div>}
 
             <div style={{ display: 'flex', gap: '20px', marginBottom: '32px' }}>
                 <div style={{ flex: 1, display: 'flex', alignItems: 'center', backgroundColor: 'var(--color-white)', padding: '12px 20px', borderRadius: '12px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
@@ -103,9 +155,9 @@ export default function BuyerMarketplace() {
                                     <div style={{ position: 'absolute', top: '12px', left: '12px', backgroundColor: 'var(--color-green-primary)', color: 'white', padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 800 }}>
                                         {t('grade') || 'Grade'}: {item.grade ? (t(`grade_${item.grade.toLowerCase()}`) || item.grade) : '-'}
                                     </div>
-                                    <div style={{ position: 'absolute', top: '12px', right: '12px', backgroundColor: 'rgba(255,255,255,0.95)', padding: '8px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
-                                        <Heart size={18} color="var(--color-green-medium)" />
-                                    </div>
+                                    <button type="button" aria-label={watchlistedIds.has(item.id) ? t('remove_watchlist') : t('add_watchlist')} onClick={() => toggleWatchlist(item.id)} style={{ position: 'absolute', top: '12px', right: '12px', backgroundColor: 'rgba(255,255,255,0.95)', padding: '8px', border: 0, borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
+                                        <Heart size={18} fill={watchlistedIds.has(item.id) ? 'var(--color-green-primary)' : 'none'} color="var(--color-green-primary)" />
+                                    </button>
                                 </div>
                                 <div style={{ flex: 1 }}>
                                     <div style={{ color: 'var(--color-green-medium)', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px', textTransform: 'uppercase' }}>{item.category ? (t(`cat_${item.category.toLowerCase().replace(/ & /g, '_').replace(/ /g, '_')}`) || item.category) : '-'}</div>
@@ -135,7 +187,7 @@ export default function BuyerMarketplace() {
                                     <Link to={`/buyer/marketplace/${item.id}`} style={{ flex: 1, textAlign: 'center', backgroundColor: 'var(--color-white)', color: 'var(--color-green-deep)', padding: '10px', borderRadius: '10px', border: '2px solid var(--color-green-very-light)', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', transition: 'background 0.2s', textDecoration: 'none' }}>
                                         {t('view_details') || 'View Details'}
                                     </Link>
-                                    <button style={{ flex: 1, textAlign: 'center', backgroundColor: 'var(--color-green-deep)', color: 'var(--color-white)', padding: '10px', borderRadius: '10px', border: 'none', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', transition: 'background 0.2s' }}>
+                                    <button onClick={() => addToCart(item)} disabled={!item.quantity || item.quantity <= 0} style={{ flex: 1, textAlign: 'center', backgroundColor: 'var(--color-green-deep)', color: 'var(--color-white)', padding: '10px', borderRadius: '10px', border: 'none', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', transition: 'background 0.2s', opacity: item.quantity > 0 ? 1 : .55 }}>
                                         {t('buy_now') || 'Buy Now'}
                                     </button>
                                 </div>

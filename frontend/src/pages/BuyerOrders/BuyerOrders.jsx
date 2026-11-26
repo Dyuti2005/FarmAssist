@@ -4,36 +4,9 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 
-const staticOrders = [
-    {
-        id: 'FC-ORD-2026-001',
-        previewName: 'Export Grade Grapes',
-        itemCount: 1,
-        status: 'CONFIRMED',
-        date: '2026-10-09',
-        totalAmount: 12000,
-    },
-    {
-        id: 'FC-ORD-2026-002',
-        previewName: 'Alphonso Mango',
-        itemCount: 1,
-        status: 'PROCESSING',
-        date: '2026-10-08',
-        totalAmount: 25000,
-    },
-    {
-        id: 'FC-ORD-2026-003',
-        previewName: 'Kashmiri Apples',
-        itemCount: 1,
-        status: 'DELIVERED',
-        date: '2026-10-05',
-        totalAmount: 18000,
-    }
-];
-
 export default function BuyerOrders() {
     const { t } = useLanguage();
-    const [orders, setOrders] = useState(staticOrders);
+    const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
@@ -45,13 +18,10 @@ export default function BuyerOrders() {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 const data = await res.json();
-                if (data.success) {
-                    setOrders([...staticOrders, ...data.orders]);
-                } else {
-                    console.error('Failed to fetch orders.');
-                }
+                if (!res.ok || !data.success) throw new Error(t('failed_load_orders'));
+                setOrders(data.orders || []);
             } catch (e) {
-                setError('Network error loading orders.');
+                setError(e.message || 'Network error loading orders.');
             } finally {
                 setLoading(false);
             }
@@ -101,11 +71,11 @@ export default function BuyerOrders() {
                                             {order.id.slice(0, 8).toUpperCase()}
                                         </div>
                                         <div style={{ backgroundColor: sStyle.bg, color: sStyle.color, padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase' }}>
-                                            {order.status}
+                                            {t(`status_${order.status.toLowerCase()}`) || order.status}
                                         </div>
                                     </div>
                                     <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-green-deep)' }}>
-                                        {order.previewName} {order.itemCount > 1 ? `+ ${order.itemCount - 1} items` : ''}
+                                        {order.previewName} {order.itemCount > 1 ? `+ ${order.itemCount - 1} ${t('items_count_suffix')}` : ''}
                                     </div>
                                     <div style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                         <Clock size={14} /> {new Date(order.date).toLocaleDateString()}

@@ -4,8 +4,10 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { getProductImage } from '../../utils/imageMapper';
 import { sanitizeProduct } from '../../utils/dataCleaner';
 import { API_BASE_URL } from '../../services/apiConfig.js';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function BuyerProductDetails() {
+    const { t } = useLanguage();
     const { id } = useParams();
     const navigate = useNavigate();
     const [product, setProduct] = useState(null);
@@ -14,6 +16,8 @@ export default function BuyerProductDetails() {
     const [quantity, setQuantity] = useState(1);
     const [addingToCart, setAddingToCart] = useState(false);
     const [cartSuccess, setCartSuccess] = useState('');
+    const [watchlisted, setWatchlisted] = useState(false);
+    const [actionError, setActionError] = useState('');
 
     const token = localStorage.getItem('fc_token');
 
@@ -28,10 +32,10 @@ export default function BuyerProductDetails() {
                 if (data.success) {
                     setProduct(sanitizeProduct(data.product));
                 } else {
-                    setError(data.message || "Product not found or unavailable.");
+                    setError(t('product_unavailable'));
                 }
             } catch (e) {
-                setError("Network error fetching product details.");
+                setError(t('network_product_error'));
                 console.error(e);
             } finally {
                 setLoading(false);
@@ -39,6 +43,32 @@ export default function BuyerProductDetails() {
         };
         fetchProduct();
     }, [id, token]);
+
+    useEffect(() => {
+        if (!id || !token) return;
+        fetch(`${API_BASE_URL}/api/watchlist`, { headers: { Authorization: `Bearer ${token}` } })
+            .then(async (response) => {
+                const data = await response.json();
+                if (response.ok && data.success) setWatchlisted(data.items.some((item) => item.productId === id));
+            })
+            .catch(() => {});
+    }, [id, token]);
+
+    const toggleWatchlist = async () => {
+        setActionError('');
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/watchlist${watchlisted ? `/${encodeURIComponent(id)}` : ''}`, {
+                method: watchlisted ? 'DELETE' : 'POST',
+                headers: { Authorization: `Bearer ${token}`, ...(watchlisted ? {} : { 'Content-Type': 'application/json' }) },
+                ...(!watchlisted ? { body: JSON.stringify({ productId: id }) } : {})
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(t('could_not_update_watchlist'));
+            setWatchlisted((value) => !value);
+        } catch (error) {
+            setActionError(error.message);
+        }
+    };
 
     const handleAddToCart = async () => {
         if (!product || quantity <= 0) return;
@@ -60,13 +90,13 @@ export default function BuyerProductDetails() {
             });
             const data = await res.json();
             if (data.success) {
-                setCartSuccess('Item successfully added to your cart!');
+                setCartSuccess(t('cart_add_success'));
                 setTimeout(() => navigate('/cart'), 1500);
             } else {
-                alert(data.message || 'Failed to add to cart.');
+                alert(t('cart_add_failed'));
             }
         } catch (e) {
-            alert('Failed to connect to cart system.');
+            alert(t('cart_connect_failed'));
         } finally {
             setAddingToCart(false);
         }
@@ -75,7 +105,7 @@ export default function BuyerProductDetails() {
     if (loading) {
         return (
             <div style={{ padding: '40px', color: 'var(--color-green-deep)', fontWeight: 600 }}>
-                Loading product details...
+                {t('loading_product_details')}
             </div>
         );
     }
@@ -84,10 +114,10 @@ export default function BuyerProductDetails() {
         return (
             <div style={{ padding: '40px' }}>
                 <Link to="/buyer/marketplace" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', textDecoration: 'none', marginBottom: '24px', fontWeight: 600 }}>
-                    <ArrowLeft size={20} /> Back to Marketplace
+                    <ArrowLeft size={20} /> {t('back_to_marketplace')}
                 </Link>
                 <div style={{ backgroundColor: '#FFEBEE', color: '#D32F2F', padding: '24px', borderRadius: '16px', fontWeight: 700 }}>
-                    {error || "Product not found."}
+                    {error || t('product_not_found')}
                 </div>
             </div>
         );
@@ -96,7 +126,7 @@ export default function BuyerProductDetails() {
     return (
         <div style={{ paddingBottom: '40px' }}>
             <Link to="/buyer/marketplace" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', textDecoration: 'none', marginBottom: '24px', fontWeight: 600 }}>
-                <ArrowLeft size={20} /> Back to Marketplace
+                <ArrowLeft size={20} /> {t('back_to_marketplace')}
             </Link>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(350px, 1fr) 1.5fr', gap: '32px' }}>
@@ -104,9 +134,9 @@ export default function BuyerProductDetails() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                     <div style={{ width: '100%', height: '350px', borderRadius: '24px', overflow: 'hidden', position: 'relative', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
                         <img src={getProductImage(product.title)} alt={product.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { e.target.onerror = null; e.target.src = '/images/pulses.jpg'; }} />
-                        <div style={{ position: 'absolute', top: '16px', right: '16px', backgroundColor: 'rgba(255,255,255,0.95)', padding: '12px', borderRadius: '50%', cursor: 'pointer', boxShadow: '0 4px 8px rgba(0,0,0,0.1)' }}>
-                            <Heart size={24} color="var(--color-green-medium)" />
-                        </div>
+                        <button type="button" onClick={toggleWatchlist} aria-label={watchlisted ? t('remove_watchlist') : t('add_watchlist')} style={{ position: 'absolute', top: '16px', right: '16px', backgroundColor: 'rgba(255,255,255,0.95)', padding: '12px', border: 0, borderRadius: '50%', cursor: 'pointer', boxShadow: '0 4px 8px rgba(0,0,0,0.1)' }}>
+                            <Heart size={24} fill={watchlisted ? 'var(--color-green-primary)' : 'none'} color="var(--color-green-primary)" />
+                        </button>
                         <div style={{ position: 'absolute', bottom: '16px', left: '16px', backgroundColor: 'var(--color-green-primary)', color: 'white', padding: '6px 16px', borderRadius: '12px', fontSize: '0.9rem', fontWeight: 800 }}>
                             {product.category}
                         </div>
@@ -117,7 +147,7 @@ export default function BuyerProductDetails() {
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', marginBottom: '16px' }}>
                         <h1 style={{ color: 'var(--color-green-deep)', fontSize: '2.5rem', fontWeight: 900, lineHeight: 1.2, margin: 0 }}>{product.title}</h1>
-                        <ShieldCheck size={32} color="var(--color-green-primary)" style={{ flexShrink: 0 }} />
+                        {product.verified && <ShieldCheck size={32} color="var(--color-green-primary)" style={{ flexShrink: 0 }} title={t('passport_verified')} />}
                     </div>
 
                     <div style={{ color: 'var(--color-green-primary)', fontSize: '2rem', fontWeight: 900, marginBottom: '24px' }}>
@@ -125,44 +155,43 @@ export default function BuyerProductDetails() {
                     </div>
 
                     <div style={{ backgroundColor: 'var(--color-white)', padding: '24px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)', marginBottom: '32px', boxShadow: '0 4px 12px rgba(0,0,0,0.02)' }}>
-                        <h3 style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800, marginBottom: '16px' }}>Produce Details</h3>
+                        <h3 style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800, marginBottom: '16px' }}>{t('product_details')}</h3>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                 <Package size={20} color="var(--color-green-medium)" />
                                 <div>
-                                    <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>Available Quantity</div>
+                                    <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('available_quantity')}</div>
                                     <div style={{ fontSize: '1rem', color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.quantity} {product.unit}</div>
                                 </div>
                             </div>
+                            <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('crop')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.cropName || product.title}</div></div>
+                            <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('availability')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{t(product.status === 'AVAILABLE' ? 'in_stock' : 'out_of_stock')} · {product.quantity} {product.unit}</div></div>
+                            <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('cultivation_area')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.cultivationArea != null ? `${product.cultivationArea} ${t('acres')}` : t('not_provided')}</div></div>
+                            <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('soil_type')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.soilType || t('not_provided')}</div></div>
+                            <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('irrigation')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.irrigationMethod || t('not_provided')}</div></div>
+                            <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('growth_stage')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.growthStage || t('not_provided')}</div></div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                 <Calendar size={20} color="var(--color-green-medium)" />
                                 <div>
-                                    <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>Harvest Date</div>
+                                    <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('harvest_date')}</div>
                                     <div style={{ fontSize: '1rem', color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.harvestDate}</div>
                                 </div>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                 <Building size={20} color="var(--color-green-medium)" />
                                 <div>
-                                    <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>Crop Variety</div>
+                                    <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('crop_variety')}</div>
                                     <div style={{ fontSize: '1rem', color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.variety}</div>
                                 </div>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                 <MapPin size={20} color="var(--color-green-medium)" />
                                 <div>
-                                    <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>Farm Location</div>
+                                    <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('farm_location')}</div>
                                     <div style={{ fontSize: '1rem', color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.loc}</div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-
-                    <div style={{ marginBottom: '32px' }}>
-                        <h3 style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800, marginBottom: '12px' }}>Description</h3>
-                        <p style={{ color: 'var(--color-green-dark)', lineHeight: 1.6, fontSize: '1rem' }}>
-                            {product.description}
-                        </p>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--color-bg-lightest)', padding: '24px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '16px', border: '1px dashed var(--color-green-light)', marginBottom: '32px' }}>
@@ -170,11 +199,13 @@ export default function BuyerProductDetails() {
                             <User size={24} />
                         </div>
                         <div>
-                            <div style={{ fontSize: '0.9rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>Listed By</div>
+                            <div style={{ fontSize: '0.9rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('listed_by')}</div>
                             <div style={{ fontSize: '1.1rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{product.farmer}</div>
-                            <div style={{ fontSize: '0.8rem', color: 'var(--color-green-dark)', fontWeight: 500 }}>Farm Size: {product.farmSize}</div>
+                            <div style={{ fontSize: '0.8rem', color: 'var(--color-green-dark)', fontWeight: 500 }}>{t('farm_size')}: {product.farmSize || t('not_provided')}</div>
                         </div>
                     </div>
+
+                    {actionError && <div role="alert" style={{ color: '#A32222', background: '#FFEBEE', padding: 12, borderRadius: 10, marginBottom: 16 }}>{actionError}</div>}
 
                     {cartSuccess && (
                         <div style={{ backgroundColor: '#E8F5E9', color: '#2E7D32', padding: '16px', borderRadius: '12px', marginBottom: '24px', fontWeight: 700 }}>
@@ -193,8 +224,8 @@ export default function BuyerProductDetails() {
                             ₹{quantity * product.price}
                         </div>
 
-                        <button onClick={handleAddToCart} disabled={addingToCart} style={{ flex: 1, padding: '16px', backgroundColor: 'var(--color-green-primary)', color: 'white', borderRadius: '12px', border: 'none', fontWeight: 800, fontSize: '1.1rem', cursor: addingToCart ? 'not-allowed' : 'pointer', boxShadow: '0 4px 12px rgba(22, 138, 74, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
-                            <ShoppingCart size={20} /> {addingToCart ? "Adding..." : "Add to Cart"}
+                        <button onClick={handleAddToCart} disabled={addingToCart || product.status !== 'AVAILABLE' || product.quantity <= 0} style={{ flex: 1, padding: '16px', backgroundColor: 'var(--color-green-primary)', color: 'white', borderRadius: '12px', border: 'none', fontWeight: 800, fontSize: '1.1rem', cursor: addingToCart ? 'not-allowed' : 'pointer', boxShadow: '0 4px 12px rgba(22, 138, 74, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', opacity: product.status === 'AVAILABLE' && product.quantity > 0 ? 1 : .55 }}>
+                            <ShoppingCart size={20} /> {addingToCart ? t('adding') : t('add_to_cart')}
                         </button>
                     </div>
                 </div>

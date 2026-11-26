@@ -3,6 +3,17 @@ const prisma = new PrismaClient();
 const crypto = require('crypto');
 const { storeCropPassportData } = require('../blockchain/polygonService');
 
+const resolveOrderStatus = (items, fallback) => {
+    const statuses = items.map((item) => item.status).filter(Boolean);
+    if (!statuses.length) return fallback;
+    if (statuses.every((status) => status === 'COMPLETED')) return 'COMPLETED';
+    if (statuses.every((status) => status === 'CANCELLED' || status === 'REJECTED')) return 'CANCELLED';
+    if (statuses.every((status) => status === statuses[0])) return statuses[0];
+    if (statuses.includes('DISPATCHED')) return 'DISPATCHED';
+    if (statuses.includes('CONFIRMED')) return 'CONFIRMED';
+    return 'PENDING';
+};
+
 // POST /api/orders
 exports.createOrder = async (req, res) => {
     try {
@@ -121,7 +132,7 @@ exports.getAllOrders = async (req, res) => {
 
         const formatted = orders.map(o => ({
             id: o.id,
-            status: o.status,
+            status: resolveOrderStatus(o.items, o.status),
             totalAmount: o.totalAmount,
             date: o.createdAt,
             itemCount: o.items.length,
@@ -150,7 +161,7 @@ exports.getOrderById = async (req, res) => {
             return res.status(404).json({ success: false, message: "Order not found" });
         }
 
-        res.json({ success: true, order });
+        res.json({ success: true, order: { ...order, status: resolveOrderStatus(order.items, order.status) } });
     } catch (e) {
         console.error("Failed to fetch order details:", e);
         res.status(500).json({ success: false, message: "Internal server error" });

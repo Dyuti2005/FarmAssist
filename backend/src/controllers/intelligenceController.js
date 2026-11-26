@@ -39,7 +39,7 @@ exports.getInsights = async (req, res) => {
                     const lat = geoData.results[0].latitude;
                     const lon = geoData.results[0].longitude;
 
-                    const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`);
+                    const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`);
                     const wxData = await wRes.json();
 
                     const wxCodeMap = {
@@ -50,12 +50,24 @@ exports.getInsights = async (req, res) => {
                     const getDesc = (code) => wxCodeMap[code] || "Variable";
 
                     weatherData = {
-                        current: { description: getDesc(wxData.current.weather_code) },
+                        current: {
+                            temperature: wxData.current.temperature_2m == null ? null : `${Math.round(wxData.current.temperature_2m)}°C`,
+                            humidity: wxData.current.relative_humidity_2m == null ? null : `${Math.round(wxData.current.relative_humidity_2m)}%`,
+                            rainfall: wxData.current.precipitation == null ? null : `${Number(wxData.current.precipitation).toFixed(1)} mm`,
+                            description: getDesc(wxData.current.weather_code)
+                        },
                         forecast: []
                     };
 
                     for (let i = 0; i < 5; i++) {
-                        weatherData.forecast.push({ description: getDesc(wxData.daily.weather_code[i]) });
+                        const date = new Date(wxData.daily.time[i]);
+                        const dayName = i === 0 ? 'Today' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getDay()];
+                        const temperature = Math.round((wxData.daily.temperature_2m_max[i] + wxData.daily.temperature_2m_min[i]) / 2);
+                        weatherData.forecast.push({
+                            day: dayName,
+                            temperature: `${temperature}°C`,
+                            description: getDesc(wxData.daily.weather_code[i])
+                        });
                     }
                 }
             } catch (e) {
@@ -65,9 +77,10 @@ exports.getInsights = async (req, res) => {
         }
 
         // Generate deterministic insights
-        const insights = generateInsights(twin, weatherData, crop);
+        // Only use submitted crop details and fetched weather here; older twin rows may contain generated demo sensor values.
+        const insights = generateInsights({ activities: [] }, weatherData, crop);
 
-        res.json({ success: true, insights });
+        res.json({ success: true, insights, weather: weatherData });
     } catch (error) {
         console.error("Intelligence engine error:", error);
         res.status(500).json({ message: "Internal server error generating insights." });

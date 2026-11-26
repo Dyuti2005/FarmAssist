@@ -24,6 +24,7 @@ model User {
   farmerProfile FarmerProfile?
   orders        Order[]
   products      Product[]
+  watchlistItems WatchlistItem[]
 }
 
 model FarmerProfile {
@@ -58,6 +59,9 @@ model Crop {
   expectedHarvestDate DateTime?
   actualHarvestDate   DateTime?
   quantity            Float?
+  cultivationArea     Float?
+  soilType            String?
+  irrigationMethod    String?
   status              String              @default("PLANTED")
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
@@ -96,6 +100,7 @@ model Product {
   cartItems   CartItem[]
   orders      Order[]
   orderItems  OrderItem[]
+  watchlistItems WatchlistItem[]
   crop        Crop?       @relation(fields: [cropId], references: [id])
   farmer      User        @relation(fields: [farmerId], references: [id])
 }
@@ -196,6 +201,18 @@ model CartItem {
   updatedAt  DateTime @updatedAt
   buyer      User     @relation(fields: [buyerId], references: [id])
   product    Product  @relation(fields: [productId], references: [id])
+}
+
+model WatchlistItem {
+  id        String   @id @default(uuid())
+  buyerId   String
+  productId String
+  createdAt DateTime @default(now())
+  buyer     User     @relation(fields: [buyerId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+
+  @@unique([buyerId, productId])
+  @@index([buyerId, createdAt])
 }
 
 model Payment {

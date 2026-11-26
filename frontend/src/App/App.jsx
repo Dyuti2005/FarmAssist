@@ -1,36 +1,51 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import Welcome from '../pages/Welcome/Welcome';
-import Auth from '../pages/Auth/Auth';
-import Dashboard from '../pages/Dashboard/Dashboard';
-import Onboarding from '../pages/Onboarding/Onboarding';
-import DigitalTwin from '../pages/DigitalTwin/DigitalTwin';
-import Marketplace from '../pages/Marketplace/Marketplace';
-import Buy from '../pages/Buy/Buy';
-import Sell from '../pages/Sell/Sell';
-import CropPassport from '../pages/CropPassport/CropPassport';
-import FarmerProfile from '../pages/FarmerProfile/FarmerProfile';
-import Settings from '../pages/Settings/Settings';
-import Assistant from '../pages/Assistant/Assistant';
 import MainLayout from '../layouts/MainLayout';
-import RoleSelection from '../pages/RoleSelection/RoleSelection';
-import FarmerOrders from '../pages/FarmerOrders/FarmerOrders';
-import BuyerDashboard from '../pages/BuyerDashboard/BuyerDashboard';
-import BuyerProfile from '../pages/BuyerProfile/BuyerProfile';
 import ProtectedRoute from '../components/common/ProtectedRoute';
-
 import BuyerLayout from '../layouts/BuyerLayout';
-import BuyerMarketplace from '../pages/BuyerMarketplace/BuyerMarketplace';
-import BuyerOrders from '../pages/BuyerOrders/BuyerOrders';
-import BuyerContracts from '../pages/BuyerContracts/BuyerContracts';
-import BuyerWatchlist from '../pages/BuyerWatchlist/BuyerWatchlist';
-import BuyerMessages from '../pages/BuyerMessages/BuyerMessages';
-import BuyerPayments from '../pages/BuyerPayments/BuyerPayments';
-import BuyerReports from '../pages/BuyerReports/BuyerReports';
-import BuyerSettings from '../pages/BuyerSettings/BuyerSettings';
-import BuyerProductDetails from '../pages/BuyerProductDetails/BuyerProductDetails';
-import BuyerCart from '../pages/BuyerCart/BuyerCart';
-import BuyerOrderDetails from '../pages/BuyerOrderDetails/BuyerOrderDetails';
+import { useLanguage } from '../context/LanguageContext';
+
+const Welcome = lazy(() => import('../pages/Welcome/Welcome'));
+const Auth = lazy(() => import('../pages/Auth/Auth'));
+const Dashboard = lazy(() => import('../pages/Dashboard/Dashboard'));
+const Onboarding = lazy(() => import('../pages/Onboarding/Onboarding'));
+const DigitalTwin = lazy(() => import('../pages/DigitalTwin/DigitalTwin'));
+const Marketplace = lazy(() => import('../pages/Marketplace/Marketplace'));
+const Buy = lazy(() => import('../pages/Buy/Buy'));
+const Sell = lazy(() => import('../pages/Sell/Sell'));
+const CropPassport = lazy(() => import('../pages/CropPassport/CropPassport'));
+const MyCrops = lazy(() => import('../pages/MyCrops/MyCrops'));
+const FarmerProfile = lazy(() => import('../pages/FarmerProfile/FarmerProfile'));
+const Settings = lazy(() => import('../pages/Settings/Settings'));
+const Assistant = lazy(() => import('../pages/Assistant/Assistant'));
+const RoleSelection = lazy(() => import('../pages/RoleSelection/RoleSelection'));
+const FarmerOrders = lazy(() => import('../pages/FarmerOrders/FarmerOrders'));
+const BuyerDashboard = lazy(() => import('../pages/BuyerDashboard/BuyerDashboard'));
+const BuyerProfile = lazy(() => import('../pages/BuyerProfile/BuyerProfile'));
+const BuyerMarketplace = lazy(() => import('../pages/BuyerMarketplace/BuyerMarketplace'));
+const BuyerOrders = lazy(() => import('../pages/BuyerOrders/BuyerOrders'));
+const BuyerContracts = lazy(() => import('../pages/BuyerContracts/BuyerContracts'));
+const BuyerWatchlist = lazy(() => import('../pages/BuyerWatchlist/BuyerWatchlist'));
+const BuyerMessages = lazy(() => import('../pages/BuyerMessages/BuyerMessages'));
+const BuyerPayments = lazy(() => import('../pages/BuyerPayments/BuyerPayments'));
+const BuyerReports = lazy(() => import('../pages/BuyerReports/BuyerReports'));
+const BuyerSettings = lazy(() => import('../pages/BuyerSettings/BuyerSettings'));
+const BuyerProductDetails = lazy(() => import('../pages/BuyerProductDetails/BuyerProductDetails'));
+const BuyerCart = lazy(() => import('../pages/BuyerCart/BuyerCart'));
+const BuyerOrderDetails = lazy(() => import('../pages/BuyerOrderDetails/BuyerOrderDetails'));
+
+function RouteLoadingFallback() {
+    const { t } = useLanguage();
+    const loadingLabel = t('loading_dashboard') || 'Loading page...';
+    return (
+        <div className="farmer-loading-skeleton" role="status" aria-label={loadingLabel}>
+            <div className="skeleton-heading" />
+            <div className="skeleton-summary-grid"><div className="skeleton-card" /><div className="skeleton-card" /></div>
+            <div className="skeleton-panel" />
+            <span className="visually-hidden">{loadingLabel}</span>
+        </div>
+    );
+}
 
 const MarketplaceDispatcher = () => {
     const role = localStorage.getItem('fc_role');
@@ -47,6 +62,7 @@ const SettingsDispatcher = () => {
 export default function App() {
     return (
         <Router>
+            <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
                 <Route path="/" element={<Navigate to="/welcome" replace />} />
                 <Route path="/welcome" element={<Welcome />} />
@@ -54,8 +70,6 @@ export default function App() {
                 <Route path="/login" element={<Auth defaultView="login" />} />
                 <Route path="/register" element={<Auth defaultView="register" />} />
                 <Route path="/onboarding" element={<Onboarding />} />
-
-                <Route path="/digital-twin" element={<ProtectedRoute role="farmer"><DigitalTwin /></ProtectedRoute>} />
 
                 <Route path="/marketplace" element={<ProtectedRoute><MarketplaceDispatcher /></ProtectedRoute>} />
                 <Route path="/settings" element={<ProtectedRoute><SettingsDispatcher /></ProtectedRoute>} />
@@ -76,14 +90,17 @@ export default function App() {
 
                 <Route element={<ProtectedRoute role="farmer"><MainLayout /></ProtectedRoute>}>
                     <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/digital-twin" element={<DigitalTwin />} />
                     <Route path="/buy" element={<Buy />} />
                     <Route path="/sell" element={<Sell />} />
                     <Route path="/farmer-orders" element={<FarmerOrders />} />
                     <Route path="/crop-passport" element={<CropPassport />} />
+                    <Route path="/my-crops" element={<MyCrops />} />
                     <Route path="/profile" element={<FarmerProfile />} />
                     <Route path="/assistant" element={<Assistant />} />
                 </Route>
             </Routes>
+            </Suspense>
         </Router>
     );
 }

@@ -13,138 +13,171 @@ export default function Buy() {
         {
             id: 1,
             name: 'DAP Fertilizer (50 kg)',
+            nameKey: 'buy_item_1_name',
             brand: 'IFFCO',
             price: '₹1,350 / bag',
             type: 'Fertilizer',
             distance: 'Available Online',
             supplier: 'Amazon.in',
             link: 'https://www.amazon.in/s?k=IFFCO+DAP+Fertilizer+50+kg',
-            note: 'Sold by authorised agri-retailers'
+            note: 'Sold by authorised agri-retailers',
+            noteKey: 'buy_item_1_note'
         },
         {
             id: 2,
             name: 'Wheat Seeds HD-2967 (30 kg)',
+            nameKey: 'buy_item_2_name',
             brand: 'NSC (National Seeds Corp.)',
             price: '₹950 / bag',
             type: 'Seeds',
             distance: 'Available Online',
             supplier: 'Amazon.in',
             link: 'https://www.amazon.in/Organic-Sonamoti-Farming-Agriculture-G7/dp/B0FP2WKRW7/ref=sr_1_1_sspa?dib=eyJ2IjoiMSJ9.SVypvsXdVwn3g54B0EEApR3FAilDB42i1BTCxZ5GM5_kWgRbxFv5Fx7ncn6phGtu2SZd3ueJcfH7NZqfjvCEylTOeQncPQPbr-gpP4o1cSkn03JDaTypfrauyfV03KhecKrr6hs1Yij446pHR0mcqCV9cMk9mje4PSeAv6w99kdJ4WBdcp3BX1fwtoj7WvVaGH3NmCVMuxEuMTyL6bM8Du7iibncBFN04RROvmgSZJerIKb72iJMdU-pmwe5NxGL5pr0OAAAkMZPZNpoV9xeH3kTjn0Db_77DchtARvwLhI.mr_aJDgzpR960WWoWrHuA0EXox7UyPo7OV1v5b6XA58&dib_tag=se&keywords=wheat+seeds+for+farming&qid=1793413988&sr=8-1-spons&aref=WS02Mz6mmF&sp_csd=d2lkZ2V0TmFtZT1zcF9hdGY&psc=1&tag=69236102-20',
-            note: 'Certified high-yield seeds'
+            note: 'Certified high-yield seeds',
+            noteKey: 'buy_item_2_note'
         },
         {
             id: 3,
             name: 'Urea Fertilizer (50 kg)',
+            nameKey: 'buy_item_3_name',
             brand: 'IFFCO / KRIBHCO',
             price: '₹266 / bag',
             type: 'Fertilizer',
             distance: 'Available Online',
             supplier: 'IndiaMART',
-            link: 'https://www.indiamart.com/search.mp?ss=urea+fertilizer+50+kg+IFFCO',
-            note: 'Government-fixed MRP'
+            link: 'http://dir.indiamart.com/impcat/urea.html',
+            cardClickable: true,
+            note: 'Government-fixed MRP',
+            noteKey: 'buy_item_3_note'
         },
         {
             id: 4,
             name: 'Paddy Seeds — Samba Mahsuri (5 kg)',
+            nameKey: 'buy_item_4_name',
             brand: 'Nuziveedu Seeds',
             price: '₹320 / pack',
             type: 'Seeds',
             distance: 'Available Online',
             supplier: 'BigHaat',
-            link: 'https://www.bighaat.com/search?q=Samba+Mahsuri+paddy+seeds',
-            note: 'Popular long-grain variety'
+            link: 'https://www.bighaat.com/products/bioseed-hybrid-paddy-799?pf=paddySeeds',
+            cardClickable: true,
+            note: 'Popular long-grain variety',
+            noteKey: 'buy_item_4_note'
         },
         {
             id: 5,
             name: 'Potassium Nitrate (25 kg)',
+            nameKey: 'buy_item_5_name',
             brand: 'SQM / Haifa',
             price: '₹2,100 / bag',
             type: 'Fertilizer',
             distance: 'Available Online',
             supplier: 'IndiaMART',
-            link: 'https://www.indiamart.com/search.mp?ss=potassium+nitrate+fertilizer',
-            note: 'Suitable for drip fertigation'
+            link: 'https://dir.indiamart.com/search.mp?ss=Potassium+nitrate&prdsrc=1&v=4&mcategoryid=&catid=&crs=city-landing&trc=xim&cq=Bengaluru&tags=res:RC2|hqfr:37|ktp:N0|emo:1|mtp:S|hq:1|emr:1|wc:2|lcf:3|cq:bengaluru|qr_nm:emg-emp-gl-gd|cs:22958|com-cf:nl|ptrs:na|intr:1|mcatc:1|mc:7224|cat:99|hqa:3|qry_typ:P|lang:en|tyr:1|qrd:261126|mrd:260924|prdt:261126|msf:ms|pfen:1|gli:U0G0I0|gc:Bengaluru|ic:Bengaluru|scw:1|emt:9',
+            cardClickable: true,
+            note: 'Suitable for drip fertigation',
+            noteKey: 'buy_item_5_note'
         },
         {
             id: 6,
             name: 'Drip Irrigation Kit (1 acre)',
+            nameKey: 'buy_item_6_name',
             brand: 'Jain Irrigation',
             price: '₹7,800 / kit',
             type: 'Equipment',
             distance: 'Available Online',
             supplier: 'Amazon.in',
             link: 'https://www.amazon.in/s?k=Jain+Irrigation+drip+irrigation+kit',
-            note: 'Subsidy available under PM-KUSUM'
+            note: 'Subsidy available under PM-KUSUM',
+            noteKey: 'buy_item_6_note'
         },
         {
             id: 7,
             name: 'Multi-crop Sprayer (16 L)',
+            nameKey: 'buy_item_7_name',
             brand: 'Aspee / Neptune',
             price: '₹1,200 / unit',
             type: 'Equipment',
             distance: 'Available Online',
             supplier: 'Amazon.in',
             link: 'https://www.amazon.in/s?k=agricultural+knapsack+sprayer+16+litre',
-            note: 'Battery-powered models also available'
+            note: 'Battery-powered models also available',
+            noteKey: 'buy_item_7_note'
         },
         {
             id: 8,
             name: 'Carbendazim Fungicide (500 g)',
+            nameKey: 'buy_item_8_name',
             brand: 'BASF / Bayer',
             price: '₹280 / pack',
             type: 'Pesticide',
             distance: 'Available Online',
             supplier: 'BigHaat',
             link: 'https://www.bighaat.com/search?q=carbendazim+fungicide',
-            note: 'Use as per label directions'
+            note: 'Use as per label directions',
+            noteKey: 'buy_item_8_note'
         },
         {
             id: 9,
             name: 'Neem Oil Pesticide (1 L)',
+            nameKey: 'buy_item_9_name',
             brand: 'Bonide / Greenpeace Agro',
             price: '₹350 / litre',
             type: 'Pesticide',
             distance: 'Available Online',
             supplier: 'Amazon.in',
             link: 'https://www.amazon.in/s?k=neem+oil+pesticide+agriculture+1+litre',
-            note: 'Organic certified, safe for bees'
+            note: 'Organic certified, safe for bees',
+            noteKey: 'buy_item_9_note'
         },
         {
             id: 10,
             name: 'Soil Testing Kit (NPK + pH)',
+            nameKey: 'buy_item_10_name',
             brand: 'Kelway / HM Digital',
             price: '₹850 / kit',
             type: 'Equipment',
             distance: 'Available Online',
             supplier: 'Amazon.in',
             link: 'https://www.amazon.in/s?k=soil+testing+kit+NPK+pH+agriculture',
-            note: 'Digital meter included'
+            note: 'Digital meter included',
+            noteKey: 'buy_item_10_note'
         },
         {
             id: 11,
             name: 'Tomato Hybrid Seeds (10 g)',
+            nameKey: 'buy_item_11_name',
             brand: 'Syngenta / Seminis',
             price: '₹180 / pack',
             type: 'Seeds',
             distance: 'Available Online',
             supplier: 'BigHaat',
             link: 'https://www.bighaat.com/search?q=tomato+hybrid+seeds',
-            note: 'High yield, disease-resistant'
+            note: 'High yield, disease-resistant',
+            noteKey: 'buy_item_11_note'
         },
         {
             id: 12,
             name: 'Power Tiller (7 HP)',
+            nameKey: 'buy_item_12_name',
             brand: 'Honda / VST',
             price: '₹62,000 / unit',
             type: 'Equipment',
             distance: 'Contact Dealer',
             supplier: 'IndiaMART',
             link: 'https://www.indiamart.com/search.mp?ss=power+tiller+7+hp+agriculture',
-            note: 'Subsidy available for SC/ST farmers'
+            note: 'Subsidy available for SC/ST farmers',
+            noteKey: 'buy_item_12_note'
         },
     ];
 
-    const filters = ['All', 'Seeds', 'Fertilizer', 'Pesticide', 'Equipment'];
+    const filters = [
+        { value: 'All', label: t('all_filter') },
+        { value: 'Seeds', label: t('seeds_filter') },
+        { value: 'Fertilizer', label: t('fertilizers_filter') },
+        { value: 'Pesticide', label: t('pesticides_filter') },
+        { value: 'Equipment', label: t('equipment_filter') }
+    ];
 
     const supplierColors = {
         'Amazon.in': '#FF9900',
@@ -190,31 +223,38 @@ export default function Buy() {
                 <Filter size={18} color="var(--color-green-medium)" style={{ marginTop: '6px' }} />
                 {filters.map(f => (
                     <button
-                        key={f}
-                        onClick={() => setActiveFilter(f)}
+                        key={f.value}
+                        onClick={() => setActiveFilter(f.value)}
                         style={{
-                            padding: '6px 18px', borderRadius: '20px', border: activeFilter === f ? 'none' : '1px solid var(--color-green-very-light)',
-                            backgroundColor: activeFilter === f ? 'var(--color-green-primary)' : 'var(--color-white)',
-                            color: activeFilter === f ? 'white' : 'var(--color-green-dark)',
+                            padding: '6px 18px', borderRadius: '20px', border: activeFilter === f.value ? 'none' : '1px solid var(--color-green-very-light)',
+                            backgroundColor: activeFilter === f.value ? 'var(--color-green-primary)' : 'var(--color-white)',
+                            color: activeFilter === f.value ? 'white' : 'var(--color-green-dark)',
                             fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', transition: 'all 0.2s'
                         }}
                     >
-                        {f}
+                        {f.label}
                     </button>
                 ))}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
                 {filtered.length === 0 ? (
-                    <div style={{ color: 'var(--color-green-dark)', fontWeight: 600 }}>No products found. Try a different search.</div>
+                    <div style={{ color: 'var(--color-green-dark)', fontWeight: 600 }}>{t('no_products_search')}</div>
                 ) : filtered.map(item => (
-                    <div key={item.id} style={{ backgroundColor: 'var(--color-white)', borderRadius: '16px', padding: '24px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 2px 10px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column' }}>
+                    <div
+                        key={item.id}
+                        onClick={(event) => {
+                            if (!item.cardClickable || event.target.closest('a')) return;
+                            window.open(item.link, '_blank', 'noopener,noreferrer');
+                        }}
+                        style={{ backgroundColor: 'var(--color-white)', borderRadius: '16px', padding: '24px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 2px 10px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', cursor: item.cardClickable ? 'pointer' : 'default' }}
+                    >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
                             <div style={{ flex: 1 }}>
                                 <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-green-primary)', backgroundColor: 'var(--color-green-very-light)', padding: '4px 10px', borderRadius: '12px', textTransform: 'uppercase' }}>
-                                    {item.type}
+                                    {item.type === 'Fertilizer' ? t('fertilizers_filter') : item.type === 'Seeds' ? t('seeds_filter') : item.type === 'Pesticide' ? t('pesticides_filter') : item.type === 'Equipment' ? t('equipment_filter') : item.type}
                                 </span>
-                                <h3 style={{ margin: '10px 0 2px 0', color: 'var(--color-green-deep)', fontSize: '1.05rem', fontWeight: 800, lineHeight: 1.3 }}>{item.name}</h3>
+                                <h3 style={{ margin: '10px 0 2px 0', color: 'var(--color-green-deep)', fontSize: '1.05rem', fontWeight: 800, lineHeight: 1.3 }}>{t(item.nameKey) || item.name}</h3>
                                 <div style={{ color: 'var(--color-green-dark)', fontSize: '0.85rem', fontWeight: 500 }}>{item.brand}</div>
                             </div>
                             {/* Supplier badge */}
@@ -229,9 +269,9 @@ export default function Buy() {
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--color-green-medium)', fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px' }}>
-                            <MapPin size={14} /> {item.distance}
+                            <MapPin size={14} /> {item.distance === 'Available Online' ? t('available_online') : item.distance === 'Contact Dealer' ? t('contact_dealer') : item.distance}
                         </div>
-                        <div style={{ fontSize: '0.8rem', color: '#888', marginBottom: '18px', fontStyle: 'italic' }}>{item.note}</div>
+                        <div style={{ fontSize: '0.8rem', color: '#888', marginBottom: '18px', fontStyle: 'italic' }}>{t(item.noteKey) || item.note}</div>
 
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
                             <div style={{ color: 'var(--color-green-deep)', fontWeight: 900, fontSize: '1.25rem' }}>

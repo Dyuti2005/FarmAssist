@@ -33,10 +33,10 @@ export default function BuyerCart() {
                 });
                 setCartItems(sanitizedCart);
             } else {
-                setError(data.message || "Failed to load cart.");
+                setError(t('failed_load_cart'));
             }
         } catch (e) {
-            setError("Network error fetching cart.");
+            setError(t('network_cart_error'));
             console.error(e);
         } finally {
             setLoading(false);
@@ -64,11 +64,11 @@ export default function BuyerCart() {
             if (data.success) {
                 fetchCart(); // Re-fetch to get nested product expansions automatically sync'd and sanitized
             } else {
-                alert(data.message || "Failed to update quantity");
+                alert(t('failed_update_quantity'));
             }
         } catch (e) {
             console.error(e);
-            alert("Error updating quantity.");
+            alert(t('error_update_quantity'));
         }
     };
 
@@ -88,7 +88,7 @@ export default function BuyerCart() {
 
     const placeOrder = async () => {
         if (cartItems.length === 0) return;
-        if (!window.confirm("Are you sure you want to place this order?")) return;
+        if (!window.confirm(t('confirm_place_order'))) return;
 
         setPlacingOrder(true);
         setError(null);
@@ -101,13 +101,13 @@ export default function BuyerCart() {
 
             if (data.success) {
                 setCartItems([]);
-                alert("Order placed successfully!");
+                alert(t('order_placed_success'));
                 navigate('/orders');
             } else {
-                setError(data.message || "Failed to place order.");
+                setError(t('failed_place_order'));
             }
         } catch (e) {
-            setError("Network error placing order.");
+            setError(t('network_place_order_error'));
         } finally {
             setPlacingOrder(false);
         }
@@ -176,7 +176,7 @@ export default function BuyerCart() {
                                     <div style={{ fontSize: '1.2rem', fontWeight: 900, color: 'var(--color-green-deep)', minWidth: '100px', textAlign: 'right' }}>
                                         ₹{item.subtotal}
                                     </div>
-                                    <button onClick={() => removeItem(item.id)} style={{ padding: '8px', backgroundColor: '#FFEBEE', color: '#D32F2F', border: 'none', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Remove Item">
+                                    <button onClick={() => removeItem(item.id)} style={{ padding: '8px', backgroundColor: '#FFEBEE', color: '#D32F2F', border: 'none', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title={t('remove_item')}>
                                         <Trash2 size={18} />
                                     </button>
                                 </div>

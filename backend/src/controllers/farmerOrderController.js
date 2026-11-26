@@ -1,6 +1,17 @@
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
+const resolveItemStatus = (items, fallback) => {
+    const statuses = items.map((item) => item.status).filter(Boolean);
+    if (!statuses.length) return fallback;
+    if (statuses.every((status) => status === 'COMPLETED')) return 'COMPLETED';
+    if (statuses.every((status) => status === 'CANCELLED' || status === 'REJECTED')) return 'CANCELLED';
+    if (statuses.every((status) => status === statuses[0])) return statuses[0];
+    if (statuses.includes('DISPATCHED')) return 'DISPATCHED';
+    if (statuses.includes('CONFIRMED')) return 'CONFIRMED';
+    return 'PENDING';
+};
+
 // GET /api/farmer/orders
 exports.getFarmerOrders = async (req, res) => {
     try {
@@ -35,6 +46,7 @@ exports.getFarmerOrders = async (req, res) => {
                     date: o.createdAt,
                     totalValueForFarmer: 0,
                     status: item.status,
+                    blockchainStatus: o.blockchainStatus,
                     items: []
                 };
             }
@@ -46,8 +58,11 @@ exports.getFarmerOrders = async (req, res) => {
                 unit: item.unit
             });
 
-            // Logic rule: Use lowest pending priority state if mixed in display (not strictly required if orderItem status is perfectly uniform, but in case they shift asynchronously)
-            if (item.status === 'PENDING') ordersMap[o.id].status = 'PENDING';
+        }
+
+        for (const [orderId, grouped] of Object.entries(ordersMap)) {
+            const groupedItems = items.filter((item) => item.orderId === orderId);
+            grouped.status = resolveItemStatus(groupedItems, grouped.status);
         }
 
         const consolidated = Object.values(ordersMap).sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -93,7 +108,7 @@ exports.getFarmerOrderDetails = async (req, res) => {
             buyerPhone: o.buyer?.phone || 'Hidden',
             date: o.createdAt,
             totalValueForFarmer: 0,
-            status: items[0].status, // Uses first item status as representation
+            status: resolveItemStatus(items, items[0].status),
             items: []
         };
 
@@ -166,14 +181,8 @@ exports.updateFarmerOrderStatus = async (req, res) => {
 
             // Sync overarching parent order state
             const allItems = await tx.orderItem.findMany({ where: { orderId: id } });
-            const allCompleted = allItems.every(i => i.status === 'COMPLETED');
-            const allCancelled = allItems.every(i => i.status === 'CANCELLED' || i.status === 'REJECTED');
-
-            if (allCompleted) {
-                await tx.order.update({ where: { id }, data: { status: 'COMPLETED' } });
-            } else if (allCancelled) {
-                await tx.order.update({ where: { id }, data: { status: 'CANCELLED' } });
-            }
+            const aggregateStatus = resolveItemStatus(allItems, 'PENDING');
+            await tx.order.update({ where: { id }, data: { status: aggregateStatus } });
         });
 
         res.json({ success: true, message: `Order status updated to ${status}` });

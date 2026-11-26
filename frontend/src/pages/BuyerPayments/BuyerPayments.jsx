@@ -45,14 +45,14 @@ export default function BuyerPayments() {
         <div style={{ paddingBottom: '40px' }}>
             <div style={{ marginBottom: '32px' }}>
                 <h1 style={{ color: 'var(--color-green-deep)', fontSize: '2rem', fontWeight: 900, marginBottom: '8px', letterSpacing: '-0.02em' }}>{t('side_payments') || 'Payments & Billing'}</h1>
-                <p style={{ color: 'var(--color-green-dark)', fontSize: '1.05rem', fontWeight: 500 }}>Securely manage your transaction history and invoices.</p>
+                <p style={{ color: 'var(--color-green-dark)', fontSize: '1.05rem', fontWeight: 500 }}>{t('payments_desc')}</p>
             </div>
 
             <div style={{ backgroundColor: 'var(--color-white)', borderRadius: '20px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 4px 16px rgba(0,0,0,0.02)', overflow: 'hidden' }}>
                 <div style={{ padding: '24px', backgroundColor: 'var(--color-bg-lightest)', borderBottom: '1px solid var(--color-green-very-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h3 style={{ margin: 0, color: 'var(--color-green-deep)', fontSize: '1.25rem', fontWeight: 800 }}>Recent Transactions</h3>
+                    <h3 style={{ margin: 0, color: 'var(--color-green-deep)', fontSize: '1.25rem', fontWeight: 800 }}>{t('recent_transactions')}</h3>
                     <button style={{ padding: '8px 16px', backgroundColor: 'var(--color-white)', border: '1px solid var(--color-green-very-light)', borderRadius: '10px', color: 'var(--color-green-deep)', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <Download size={16} /> Download CSV
+                        <Download size={16} /> {t('download_csv')}
                     </button>
                 </div>
 
@@ -63,7 +63,7 @@ export default function BuyerPayments() {
                             <div key={payment.id} style={{ padding: '24px 0', borderBottom: index < mockPayments.length - 1 ? '1px solid var(--color-green-very-light)' : 'none', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr auto', alignItems: 'center', gap: '16px' }}>
                                 <div>
                                     <div style={{ color: 'var(--color-green-deep)', fontWeight: 800, marginBottom: '4px' }}>{payment.id}</div>
-                                    <div style={{ color: 'var(--color-green-medium)', fontSize: '0.85rem', fontWeight: 600 }}>Ref: {payment.orderId}</div>
+                                    <div style={{ color: 'var(--color-green-medium)', fontSize: '0.85rem', fontWeight: 600 }}>{t('payment_ref')}: {payment.orderId}</div>
                                 </div>
                                 <div style={{ color: 'var(--color-green-dark)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
                                     <Calendar size={16} /> {payment.date}
@@ -73,12 +73,12 @@ export default function BuyerPayments() {
                                 </div>
                                 <div>
                                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: s.bg, color: s.color, padding: '6px 12px', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 800 }}>
-                                        {s.icon} {payment.status}
+                                        {s.icon} {payment.status === 'COMPLETED' ? t('payment_completed') : payment.status === 'PROCESSING' ? t('payment_processing') : payment.status}
                                     </div>
                                     <div style={{ color: 'var(--color-green-medium)', fontSize: '0.8rem', fontWeight: 600, marginTop: '4px', marginLeft: '4px' }}>{payment.method}</div>
                                 </div>
                                 <div>
-                                    <button style={{ padding: '8px', backgroundColor: 'var(--color-bg-lightest)', border: 'none', borderRadius: '8px', color: 'var(--color-green-deep)', cursor: 'pointer' }} title="View Invoice">
+                                    <button style={{ padding: '8px', backgroundColor: 'var(--color-bg-lightest)', border: 'none', borderRadius: '8px', color: 'var(--color-green-deep)', cursor: 'pointer' }} title={t('view_invoice')}>
                                         <ExternalLink size={18} />
                                     </button>
                                 </div>
