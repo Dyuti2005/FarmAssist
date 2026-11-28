@@ -174,11 +174,11 @@ export default function MyCrops() {
     return (
         <main className="my-crops-page">
             <style>{`
-                .my-crops-page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 8px 20px 110px; box-sizing: border-box; }
+                .my-crops-page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 20px 110px; box-sizing: border-box; }
                 .crop-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
                 .crop-record-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; }
                 .crop-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-                @media (max-width: 600px) { .my-crops-page { padding: 4px 14px 100px; } .crop-form-grid { grid-template-columns: 1fr; gap: 14px; } }
+                @media (max-width: 600px) { .my-crops-page { padding: 0 14px 100px; } .crop-form-grid { grid-template-columns: 1fr; gap: 14px; } }
             `}</style>
             <Link to="/dashboard" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--color-green-dark)', textDecoration: 'none', fontWeight: 700, marginBottom: 18 }}>
                 <ArrowLeft size={18} /> {t('back_to_dashboard') || 'Back to Dashboard'}

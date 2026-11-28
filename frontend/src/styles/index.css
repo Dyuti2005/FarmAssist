@@ -252,7 +252,7 @@ button {
 }
 
 .farmer-sample-orders {
-  margin-top: 32px;
+  margin-top: 16px;
 }
 
 .farmer-sample-order-grid {
@@ -947,7 +947,7 @@ button {
 
 @media (max-width: 760px) {
   .digital-twin-page {
-    padding: 40px 16px 100px !important;
+    padding: 0 16px 100px !important;
   }
 
   .farmer-orders-page {
@@ -955,7 +955,7 @@ button {
   }
 
   .farmer-marketplace-page {
-    padding: 24px 16px !important;
+    padding: 0 16px 24px !important;
   }
 
   .dt-summary-grid {

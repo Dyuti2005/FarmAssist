@@ -18,6 +18,8 @@ import QRCode from 'qrcode';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
+import { formatFarmSize } from '../../utils/farmSize.js';
+import { cropProfileDefaults, farmerProfileDefaults } from '../../constants/farmerProfileDefaults.js';
 
 const cropImageMap = [
     ['rice', '/images/rice.png'],
@@ -108,9 +110,27 @@ export default function CropPassport() {
         fetchData();
     }, []);
 
-    const crop = passportData?.crop;
+    const sourceCrop = passportData?.crop;
+    const crop = sourceCrop ? {
+        ...cropProfileDefaults,
+        ...sourceCrop,
+        id: sourceCrop.id || cropProfileDefaults.id,
+        cropName: sourceCrop.cropName || cropProfileDefaults.cropName,
+        variety: sourceCrop.variety || cropProfileDefaults.variety,
+        cultivationArea: sourceCrop.cultivationArea ?? cropProfileDefaults.cultivationArea,
+        soilType: sourceCrop.soilType || cropProfileDefaults.soilType,
+        irrigationMethod: sourceCrop.irrigationMethod || cropProfileDefaults.irrigationMethod,
+        status: sourceCrop.status || cropProfileDefaults.status,
+        sowingDate: sourceCrop.sowingDate || cropProfileDefaults.sowingDate,
+        expectedHarvestDate: sourceCrop.actualHarvestDate || sourceCrop.expectedHarvestDate || cropProfileDefaults.expectedHarvestDate
+    } : null;
     const passport = passportData?.rawPassport;
-    const profile = passportData?.profile;
+    const profileData = passportData?.profile || {};
+    const profile = {
+        ...profileData,
+        farmLocation: profileData.farmLocation || farmerProfileDefaults.location,
+        farmSize: formatFarmSize(profileData.farmSize || farmerProfileDefaults.farmSize, t('acres') || 'acres')
+    };
 
     useEffect(() => {
         if (!crop) return;
@@ -221,9 +241,12 @@ export default function CropPassport() {
         {
             icon: Tractor,
             label: t('cultivation_area') || 'Cultivation area',
-            value: crop.cultivationArea != null
-                ? `${crop.cultivationArea} ${t('acres') || 'acres'}`
-                : t('data_not_available')
+            value: formatFarmSize(crop.cultivationArea, t('acres') || 'acres')
+        },
+        {
+            icon: Tractor,
+            label: t('farm_size') || 'Farm size',
+            value: profile.farmSize
         },
         {
             icon: Leaf,
@@ -248,9 +271,10 @@ export default function CropPassport() {
             <style>{`
                 .crop-passport-page {
                     width: 100%;
-                    max-width: 1180px;
+                    max-width: 1280px;
                     margin: 0 auto;
-                    padding: 8px 24px 100px;
+                    align-self: center;
+                    padding: 0 clamp(16px, 3vw, 32px) 100px;
                     background: var(--color-bg-lightest);
                     box-sizing: border-box;
                 }
@@ -296,7 +320,7 @@ export default function CropPassport() {
                     justify-content: space-between;
                     align-items: end;
                     gap: 18px;
-                    margin-bottom: 22px;
+                    margin-bottom: 14px;
                 }
                 .passport-page-heading h1 {
                     margin: 0;
@@ -306,7 +330,7 @@ export default function CropPassport() {
                     line-height: 1.05;
                 }
                 .passport-page-heading p {
-                    margin: 8px 0 0;
+                    margin: 4px 0 0;
                     color: var(--color-green-dark);
                     line-height: 1.5;
                 }
@@ -645,7 +669,7 @@ export default function CropPassport() {
                     .passport-blockchain { position: static; }
                 }
                 @media (max-width: 600px) {
-                    .crop-passport-page { padding: 4px 14px 92px; }
+                    .crop-passport-page { padding: 0 14px 92px; }
                     .passport-page-heading { align-items: flex-start; flex-direction: column; }
                     .passport-hero-copy { padding: 22px 18px; }
                     .passport-detail-grid { grid-template-columns: 1fr; }

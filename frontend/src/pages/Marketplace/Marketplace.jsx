@@ -167,7 +167,7 @@ export default function Marketplace() {
     };
 
     return (
-        <div className="farmer-marketplace-page" style={{ padding: '40px', minHeight: '100vh', backgroundColor: 'var(--color-bg-lightest)', width: '100%', maxWidth: '1250px', margin: '0 auto', boxSizing: 'border-box' }}>
+        <div className="farmer-marketplace-page" style={{ padding: '0 40px 40px', minHeight: '100vh', backgroundColor: 'var(--color-bg-lightest)', width: '100%', maxWidth: '1250px', margin: '0 auto', boxSizing: 'border-box' }}>
             <Link to="/dashboard" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', textDecoration: 'none', marginBottom: '24px', fontWeight: 600 }}>
                 <ArrowLeft size={20} /> {t('back_to_dashboard')}
             </Link>

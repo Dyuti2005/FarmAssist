@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRight, Package, Clock, CheckCircle } from 'lucide-react';
+import { ArrowRight, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
+import { buyerDashboardSampleOrders } from '../../constants/buyerDashboardSamples.js';
 
 export default function BuyerOrders() {
-    const { t } = useLanguage();
+    const { t, lang } = useLanguage();
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -42,6 +43,9 @@ export default function BuyerOrders() {
         }
     };
 
+    const displayedOrders = orders.length ? orders : buyerDashboardSampleOrders;
+    const dateLocale = lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN';
+
     return (
         <div style={{ paddingBottom: '40px', maxWidth: '800px', margin: '0 auto' }}>
             <div style={{ marginBottom: '32px' }}>
@@ -51,49 +55,50 @@ export default function BuyerOrders() {
 
             {loading ? (
                 <div style={{ color: 'var(--color-green-deep)', fontWeight: 600 }}>{t('loading_orders') || 'Loading orders...'}</div>
-            ) : error ? (
-                <div style={{ backgroundColor: '#FFEBEE', color: '#D32F2F', padding: '24px', borderRadius: '16px', fontWeight: 700 }}>{error}</div>
-            ) : orders.length === 0 ? (
-                <div style={{ backgroundColor: 'white', padding: '64px 32px', borderRadius: '24px', textAlign: 'center', border: '1px dashed var(--color-green-medium)' }}>
-                    <Package size={48} color="var(--color-green-light)" style={{ marginBottom: '16px' }} />
-                    <h3 style={{ color: 'var(--color-green-deep)', fontSize: '1.25rem', marginBottom: '8px' }}>{t('no_orders') || 'No Orders Found'}</h3>
-                    <p style={{ color: 'var(--color-green-dark)' }}>{t('no_orders_desc') || "You haven't placed any orders yet."}</p>
-                </div>
             ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    {orders.map((order) => {
+                <>
+                    {error && <div role="alert" style={{ backgroundColor: '#FFEBEE', color: '#D32F2F', padding: '16px', borderRadius: '12px', fontWeight: 700, marginBottom: '16px' }}>{error}</div>}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    {displayedOrders.map((order) => {
                         const sStyle = getStatusStyle(order.status);
+                        const orderItems = order.items?.map((item) => `${item.productName} · ${Number(item.quantity).toLocaleString(dateLocale)} ${item.unit}`).join(', ');
+                        const orderDate = new Date(`${String(order.date).slice(0, 10)}T12:00:00`).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' });
                         return (
-                            <div key={order.id} style={{ backgroundColor: 'var(--color-white)', padding: '24px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div key={order.id} style={{ backgroundColor: 'var(--color-white)', padding: '24px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '18px' }}>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '4px' }}>
                                         <div style={{ fontWeight: 800, color: 'var(--color-green-primary)' }}>
-                                            {order.id.slice(0, 8).toUpperCase()}
+                                            {order.displayId || order.id.slice(0, 8).toUpperCase()}
                                         </div>
                                         <div style={{ backgroundColor: sStyle.bg, color: sStyle.color, padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase' }}>
                                             {t(`status_${order.status.toLowerCase()}`) || order.status}
                                         </div>
+                                        {order.isSample && <span style={{ color: 'var(--color-green-dark)', background: 'var(--color-green-very-light)', padding: '4px 8px', borderRadius: '8px', fontSize: '.7rem', fontWeight: 750 }}>Sample</span>}
                                     </div>
                                     <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-green-deep)' }}>
                                         {order.previewName} {order.itemCount > 1 ? `+ ${order.itemCount - 1} ${t('items_count_suffix')}` : ''}
                                     </div>
+                                    {orderItems && <div style={{ color: 'var(--color-green-dark)', fontSize: '.9rem', fontWeight: 600 }}>{orderItems}</div>}
                                     <div style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <Clock size={14} /> {new Date(order.date).toLocaleDateString()}
+                                        <Clock size={14} /> {orderDate}
                                     </div>
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
                                     <div style={{ textAlign: 'right' }}>
                                         <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('total_value') || 'Total Value'}</div>
-                                        <div style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-green-deep)' }}>₹{order.totalAmount}</div>
+                                        <div style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-green-deep)' }}>₹{Number(order.totalAmount).toLocaleString(dateLocale)}</div>
                                     </div>
-                                    <Link to={`/buyer/orders/${order.id}`} style={{ backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', padding: '12px', borderRadius: '50%', textDecoration: 'none', border: '2px solid var(--color-green-very-light)', display: 'flex' }}>
-                                        <ArrowRight size={20} />
-                                    </Link>
+                                    {!order.isSample && (
+                                        <Link to={`/buyer/orders/${order.id}`} aria-label={t('order_details') || 'Order details'} style={{ backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', padding: '12px', borderRadius: '50%', textDecoration: 'none', border: '2px solid var(--color-green-very-light)', display: 'flex' }}>
+                                            <ArrowRight size={20} />
+                                        </Link>
+                                    )}
                                 </div>
                             </div>
                         );
                     })}
-                </div>
+                    </div>
+                </>
             )}
         </div>
     );

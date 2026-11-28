@@ -192,7 +192,7 @@ export default function Buy() {
     });
 
     return (
-        <div style={{ width: '100%', maxWidth: '1250px', margin: '0 auto', padding: '24px 24px 100px 24px', boxSizing: 'border-box' }}>
+        <div style={{ width: '100%', maxWidth: '1250px', margin: '0 auto', padding: '0 24px 100px', boxSizing: 'border-box' }}>
             <Link to="/dashboard" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', textDecoration: 'none', marginBottom: '24px', fontWeight: 600 }}>
                 <ArrowLeft size={18} /> {t('back_to_dashboard') || 'Back'}
             </Link>

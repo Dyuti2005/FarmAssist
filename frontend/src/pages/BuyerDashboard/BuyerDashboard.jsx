@@ -10,6 +10,7 @@ import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { getProductImage } from '../../utils/imageMapper';
 import { sanitizeProductsList } from '../../utils/dataCleaner';
 import { API_BASE_URL } from '../../services/apiConfig.js';
+import { buyerDashboardSampleOrders, buyerDashboardSampleSpent, buyerDashboardSampleWatchlist } from '../../constants/buyerDashboardSamples.js';
 
 export default function BuyerDashboard() {
     const { lang, setLang, t } = useLanguage();
@@ -78,7 +79,7 @@ export default function BuyerDashboard() {
                         </div>
                     </div>
                     <div>
-                        <div style={{ fontSize: '2.4rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>3</div>
+                        <div style={{ fontSize: '2.4rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>{buyerDashboardSampleOrders.length}</div>
                         <Link to="/orders" style={{ fontSize: '0.85rem', color: 'var(--color-green-primary)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             {t('view_all_orders')} <ArrowRight size={14} />
                         </Link>
@@ -108,7 +109,7 @@ export default function BuyerDashboard() {
                         </div>
                     </div>
                     <div>
-                        <div style={{ fontSize: '2.4rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>3</div>
+                        <div style={{ fontSize: '2.4rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>{buyerDashboardSampleWatchlist.length}</div>
                         <Link to="/watchlist" style={{ fontSize: '0.85rem', color: 'var(--color-green-primary)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             {t('view_watchlist')} <ArrowRight size={14} />
                         </Link>
@@ -123,7 +124,7 @@ export default function BuyerDashboard() {
                         </div>
                     </div>
                     <div>
-                        <div style={{ fontSize: '2rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>₹55,000</div>
+                        <div style={{ fontSize: '2rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>₹{buyerDashboardSampleSpent.toLocaleString(lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN')}</div>
                         <div style={{ fontSize: '0.85rem', color: 'var(--color-green-medium)', fontWeight: 500 }}>
                             {t('this_month')}
                         </div>

@@ -170,7 +170,7 @@ export default function Assistant() {
     };
 
     return (
-        <div style={{ padding: '20px 40px 100px', minHeight: '100vh', backgroundColor: 'var(--color-bg-lightest)', width: '100%', maxWidth: '1250px', margin: '0 auto', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
+        <div style={{ padding: '0 40px 100px', minHeight: '100vh', backgroundColor: 'var(--color-bg-lightest)', width: '100%', maxWidth: '1250px', margin: '0 auto', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
             {/* Header */}
             <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '20px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

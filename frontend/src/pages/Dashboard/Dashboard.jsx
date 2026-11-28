@@ -79,7 +79,7 @@ export default function Dashboard() {
 
 
     return (
-        <div className="farmer-dashboard-page" style={{ width: '100%', maxWidth: '1280px', margin: '0 auto', padding: '32px 24px', boxSizing: 'border-box' }}>
+        <div className="farmer-dashboard-page" style={{ width: '100%', maxWidth: '1280px', margin: '0 auto', padding: '0 24px 32px', boxSizing: 'border-box' }}>
 
             {/* 1. HEADER */}
             <header className="farmer-dashboard-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>

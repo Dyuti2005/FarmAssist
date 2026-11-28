@@ -99,7 +99,7 @@ export default function MainLayout({ children }) {
                 </div>
             </div>
 
-            <div className="farmer-page-wrapper" style={{ paddingTop: '24px', flex: 1, display: 'flex', flexDirection: 'column' }}>
+            <div className="farmer-page-wrapper" style={{ paddingTop: '12px', flex: 1, display: 'flex', flexDirection: 'column' }}>
                 {children || <Outlet />}
             </div>
 
