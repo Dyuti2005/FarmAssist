@@ -89,14 +89,14 @@ export default function BuyerProductDetails() {
                 })
             });
             const data = await res.json();
-            if (data.success) {
+            if (res.ok && data.success) {
                 setCartSuccess(t('cart_add_success'));
                 setTimeout(() => navigate('/cart'), 1500);
             } else {
-                alert(t('cart_add_failed'));
+                setActionError(data.message || t('cart_add_failed'));
             }
         } catch (e) {
-            alert(t('cart_connect_failed'));
+            setActionError(e.message || t('cart_connect_failed'));
         } finally {
             setAddingToCart(false);
         }

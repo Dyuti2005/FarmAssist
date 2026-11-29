@@ -172,12 +172,12 @@ export default function BuyerDashboard() {
                     </div>
 
                     <div style={{ fontSize: '0.72rem', color: '#aaa', marginBottom: '14px', lineHeight: 1.5 }}>
-                        📊 Agmarknet / eNAM {t('reference') || 'reference'} · {t('oct_2026') || 'Oct 2026'} · {t('indicative_not_live') || 'Indicative only — not live data'}
+                        📊 Agmarknet / eNAM {t('reference') || 'reference'} · {t('nov_2026') || 'November 2026'} · {t('indicative_not_live') || 'Indicative only — not live data'}
                     </div>
 
-                    <button style={{ width: '100%', padding: '12px', backgroundColor: 'var(--color-green-very-light)', border: 'none', borderRadius: '12px', color: 'var(--color-green-primary)', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '6px' }}>
+                    <a href="https://agmarknet.gov.in/" target="_blank" rel="noopener noreferrer" style={{ width: '100%', padding: '12px', backgroundColor: 'var(--color-green-very-light)', border: 'none', borderRadius: '12px', color: 'var(--color-green-primary)', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '6px', textDecoration: 'none' }}>
                         {t('view_market_trends') || 'View Market Trends'} <ArrowRight size={16} />
-                    </button>
+                    </a>
                 </div>
 
 

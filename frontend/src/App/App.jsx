@@ -1,7 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
-import ProtectedRoute from '../components/common/ProtectedRoute';
+import ProtectedRoute, { getAuthenticatedRole } from '../components/common/ProtectedRoute';
 import BuyerLayout from '../layouts/BuyerLayout';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -48,13 +48,13 @@ function RouteLoadingFallback() {
 }
 
 const MarketplaceDispatcher = () => {
-    const role = localStorage.getItem('fc_role');
+    const role = getAuthenticatedRole();
     if (role === 'buyer') return <BuyerLayout><BuyerMarketplace /></BuyerLayout>;
     return <MainLayout><Marketplace /></MainLayout>;
 };
 
 const SettingsDispatcher = () => {
-    const role = localStorage.getItem('fc_role');
+    const role = getAuthenticatedRole();
     if (role === 'buyer') return <BuyerLayout><BuyerSettings /></BuyerLayout>;
     return <MainLayout><Settings /></MainLayout>;
 };
@@ -75,6 +75,7 @@ export default function App() {
                 <Route path="/settings" element={<ProtectedRoute><SettingsDispatcher /></ProtectedRoute>} />
 
                 <Route element={<ProtectedRoute role="buyer"><BuyerLayout /></ProtectedRoute>}>
+                    <Route path="/buyer/marketplace" element={<BuyerMarketplace />} />
                     <Route path="/buyer-dashboard" element={<BuyerDashboard />} />
                     <Route path="/buyer-profile" element={<BuyerProfile />} />
                     <Route path="/buyer/marketplace/:id" element={<BuyerProductDetails />} />
@@ -99,6 +100,8 @@ export default function App() {
                     <Route path="/profile" element={<FarmerProfile />} />
                     <Route path="/assistant" element={<Assistant />} />
                 </Route>
+
+                <Route path="*" element={<Navigate to="/welcome" replace />} />
             </Routes>
             </Suspense>
         </Router>

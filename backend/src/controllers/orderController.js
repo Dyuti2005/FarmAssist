@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../config/db');
 const crypto = require('crypto');
 const { storeCropPassportData } = require('../blockchain/polygonService');
 
@@ -16,12 +15,11 @@ const resolveOrderStatus = (items, fallback) => {
 
 // POST /api/orders
 exports.createOrder = async (req, res) => {
+    let checkoutKey;
     try {
         const buyerId = req.user.userId;
-
-        // Start transaction
-        const result = await prisma.$transaction(async (tx) => {
-            // 1. Fetch CartItems
+        let created = false;
+        const order = await prisma.$transaction(async (tx) => {
             const cartItems = await tx.cartItem.findMany({
                 where: { buyerId },
                 include: { product: { include: { crop: true } } }
@@ -31,7 +29,19 @@ exports.createOrder = async (req, res) => {
                 throw new Error('CART_EMPTY');
             }
 
-            // 2. Validation & Totals
+            const cartIdentity = cartItems
+                .map((item) => `${item.id}:${item.productId}:${item.quantity}`)
+                .sort();
+            checkoutKey = crypto.createHash('sha256')
+                .update(JSON.stringify({ buyerId, cartIdentity }))
+                .digest('hex');
+
+            const existingOrder = await tx.order.findUnique({
+                where: { checkoutKey },
+                include: { items: true }
+            });
+            if (existingOrder) return existingOrder;
+
             let totalAmount = 0;
             const itemsToCreate = [];
 
@@ -47,8 +57,7 @@ exports.createOrder = async (req, res) => {
                     throw new Error(`INSUFFICIENT_STOCK_${p.productName}`);
                 }
 
-                // Subtotal
-                const itemSubtotal = item.quantity * p.price;
+                const itemSubtotal = Math.round(item.quantity * p.price * 100) / 100;
                 totalAmount += itemSubtotal;
 
                 itemsToCreate.push({
@@ -58,57 +67,41 @@ exports.createOrder = async (req, res) => {
                     quantity: item.quantity,
                     unit: p.unit,
                     priceAtOrder: p.price,
-                    subtotal: itemSubtotal
+                    subtotal: itemSubtotal,
+                    status: 'PENDING'
                 });
-
-                // Decrement stock atomically
-                const updatedProduct = await tx.product.updateMany({
-                    where: {
-                        id: p.id,
-                        quantity: { gte: item.quantity },
-                        status: 'AVAILABLE'
-                    },
-                    data: {
-                        quantity: { decrement: item.quantity }
-                    }
-                });
-
-                if (updatedProduct.count === 0) {
-                    throw new Error(`INSUFFICIENT_STOCK_${p.productName}`);
-                }
-
-                // If reached zero, mark UNAVAILABLE
-                const finalCheck = await tx.product.findUnique({ where: { id: p.id } });
-                if (finalCheck.quantity === 0) {
-                    await tx.product.update({ where: { id: p.id }, data: { status: 'UNAVAILABLE' } });
-                }
             }
 
-            // 3. Create Order
             const newOrder = await tx.order.create({
                 data: {
                     buyer: { connect: { id: buyerId } },
-                    totalAmount,
-                    status: 'CONFIRMED',
+                    checkoutKey,
+                    totalAmount: Math.round(totalAmount * 100) / 100,
+                    status: 'PENDING',
                     items: {
                         create: itemsToCreate
                     }
                 },
                 include: { items: true }
             });
-
-            // 4. Clear Cart
-            await tx.cartItem.deleteMany({
-                where: { buyerId }
-            });
-
+            created = true;
             return newOrder;
         }, { maxWait: 5000, timeout: 20000 });
 
-        res.status(201).json({ success: true, order: result });
+        res.status(created ? 201 : 200).json({ success: true, order });
 
     } catch (e) {
-        console.error("Failed to create order:", e.message);
+        if (e.code === 'P2002' && checkoutKey) {
+            const existingOrder = await prisma.order.findUnique({
+                where: { checkoutKey },
+                include: { items: true }
+            });
+            if (existingOrder?.buyerId === req.user.userId) {
+                return res.status(200).json({ success: true, order: existingOrder });
+            }
+        }
+
+        console.error("Failed to create checkout order:", e.code || e.message);
 
         let msg = "Failed to place order.";
         if (e.message === 'CART_EMPTY') msg = "Cannot place an order with an empty cart.";
@@ -116,7 +109,7 @@ exports.createOrder = async (req, res) => {
         if (e.message.startsWith('PRODUCT_UNAVAILABLE_')) msg = `${e.message.split('PRODUCT_UNAVAILABLE_')[1]} is no longer available.`;
         if (e.message.startsWith('INSUFFICIENT_STOCK_')) msg = `Insufficient stock for ${e.message.split('INSUFFICIENT_STOCK_')[1]}.`;
 
-        res.status(400).json({ success: false, message: msg });
+        res.status(e.code === 'P2002' ? 409 : 400).json({ success: false, message: msg });
     }
 };
 
@@ -126,17 +119,30 @@ exports.getAllOrders = async (req, res) => {
         const buyerId = req.user.userId;
         const orders = await prisma.order.findMany({
             where: { buyerId },
-            include: { items: true },
+            include: {
+                items: {
+                    include: {
+                        product: { include: { farmer: { select: { name: true } } } }
+                    }
+                }
+            },
             orderBy: { createdAt: 'desc' }
         });
 
         const formatted = orders.map(o => ({
             id: o.id,
+            displayId: `FC-ORD-${o.id.slice(-8).toUpperCase()}`,
             status: resolveOrderStatus(o.items, o.status),
             totalAmount: o.totalAmount,
             date: o.createdAt,
             itemCount: o.items.length,
-            previewName: o.items.length > 0 ? o.items[0].productName : 'Items'
+            previewName: o.items.length > 0 ? o.items[0].productName : 'Items',
+            items: o.items.map(item => ({
+                productName: item.productName,
+                quantity: item.quantity,
+                unit: item.unit,
+                farmerName: item.product?.farmer?.name || null
+            }))
         }));
 
         res.json({ success: true, orders: formatted });

@@ -10,7 +10,9 @@ exports.getCart = async (req, res) => {
             include: {
                 product: {
                     select: {
+                        id: true,
                         productName: true,
+                        quantity: true,
                         price: true,
                         unit: true,
                         status: true,
@@ -22,7 +24,21 @@ exports.getCart = async (req, res) => {
             },
             orderBy: { createdAt: 'desc' }
         });
-        res.json({ success: true, cart: cartItems });
+        res.json({
+            success: true,
+            cart: cartItems.map((item) => {
+                const currentPrice = item.product?.price ?? item.priceAtAdd;
+                return {
+                    ...item,
+                    priceAtAdd: currentPrice,
+                    subtotal: item.quantity * currentPrice,
+                    product: {
+                        ...item.product,
+                        farmer: item.product.farmer?.name || null
+                    }
+                };
+            })
+        });
     } catch (e) {
         console.error("Failed to fetch cart:", e);
         res.status(500).json({ success: false, message: "Internal server error" });
@@ -59,32 +75,50 @@ exports.addToCart = async (req, res) => {
             return res.status(400).json({ success: false, message: `Requested quantity exceeds available stock (${product.quantity} ${product.unit}).` });
         }
 
-        // Check if item already in cart
-        let cartItem = await prisma.cartItem.findFirst({ where: { buyerId, productId } });
-
-        if (cartItem) {
-            const newQty = cartItem.quantity + qtyNum;
+        const addToCartTransaction = () => prisma.$transaction(async (transaction) => {
+            const existing = await transaction.cartItem.findFirst({
+                where: { buyerId, productId }
+            });
+            const newQty = (existing?.quantity || 0) + qtyNum;
             if (newQty > product.quantity) {
-                return res.status(400).json({ success: false, message: `Total requested quantity exceeds available stock.` });
+                const error = new Error('Total requested quantity exceeds available stock.');
+                error.statusCode = 400;
+                throw error;
             }
-            cartItem = await prisma.cartItem.update({
-                where: { id: cartItem.id },
+
+            if (existing) {
+                return transaction.cartItem.update({
+                    where: { id: existing.id },
+                    data: {
+                        quantity: newQty,
+                        priceAtAdd: product.price,
+                        subtotal: newQty * product.price
+                    }
+                });
+            }
+
+            return transaction.cartItem.create({
                 data: {
+                    buyer: { connect: { id: buyerId } },
+                    product: { connect: { id: productId } },
                     quantity: newQty,
                     priceAtAdd: product.price,
                     subtotal: newQty * product.price
                 }
             });
-        } else {
-            cartItem = await prisma.cartItem.create({
-                data: {
-                    buyer: { connect: { id: buyerId } },
-                    product: { connect: { id: productId } },
-                    quantity: qtyNum,
-                    priceAtAdd: product.price,
-                    subtotal: qtyNum * product.price
+        }, { isolationLevel: 'Serializable' });
+
+        let cartItem;
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+            try {
+                cartItem = await addToCartTransaction();
+                break;
+            } catch (error) {
+                if (error.statusCode === 400) {
+                    return res.status(400).json({ success: false, message: error.message });
                 }
-            });
+                if (!['P2002', 'P2034'].includes(error.code) || attempt === 2) throw error;
+            }
         }
 
         res.status(201).json({ success: true, item: cartItem });

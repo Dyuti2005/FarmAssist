@@ -9,8 +9,10 @@ export default function BuyerSettings() {
     const [notifications, setNotifications] = useState(true);
 
     const handleLogout = () => {
+        localStorage.removeItem('fc_auth');
+        localStorage.removeItem('fc_role');
         localStorage.removeItem('fc_token');
-        navigate('/welcome');
+        navigate('/role-selection', { replace: true });
     };
 
     return (

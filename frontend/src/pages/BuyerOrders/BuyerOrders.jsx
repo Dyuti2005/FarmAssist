@@ -36,7 +36,7 @@ export default function BuyerOrders() {
             case 'CONFIRMED': return { bg: '#E6F4E1', color: '#168A4A' };
             case 'PROCESSING': return { bg: '#E3F2FD', color: '#1565C0' };
             case 'DELIVERED':
-            case 'COMPLETED': return { bg: '#F3E5F5', color: '#6A1B9A' };
+            case 'COMPLETED': return { bg: '#E6F4E1', color: '#168A4A' };
             case 'CANCELLED':
             case 'REJECTED': return { bg: '#FFEBEE', color: '#D32F2F' };
             default: return { bg: '#E3F2FD', color: '#1565C0' };
@@ -61,7 +61,11 @@ export default function BuyerOrders() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                     {displayedOrders.map((order) => {
                         const sStyle = getStatusStyle(order.status);
-                        const orderItems = order.items?.map((item) => `${item.productName} · ${Number(item.quantity).toLocaleString(dateLocale)} ${item.unit}`).join(', ');
+                        const orderItems = order.items?.map((item) => [
+                            item.productName,
+                            `${Number(item.quantity).toLocaleString(dateLocale)} ${item.unit}`,
+                            item.farmerName
+                        ].filter(Boolean).join(' · ')).join(', ');
                         const orderDate = new Date(`${String(order.date).slice(0, 10)}T12:00:00`).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' });
                         return (
                             <div key={order.id} style={{ backgroundColor: 'var(--color-white)', padding: '24px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '18px' }}>

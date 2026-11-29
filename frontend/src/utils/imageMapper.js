@@ -8,6 +8,9 @@ export const getProductImage = (productName) => {
     if (name.includes('rice') || name.includes('basmati')) {
         return '/images/rice.png';
     }
+    if (name.includes('maize') || name.includes('corn')) {
+        return '/images/maize.jpg';
+    }
     if (name.includes('tomato')) {
         return '/images/tomato.png';
     }
@@ -27,10 +30,10 @@ export const getProductImage = (productName) => {
         return '/images/groundnut.jpg';
     }
     if (name.includes('onion')) {
-        return 'https://images.unsplash.com/photo-1618512496248-a07ce8276f57?auto=format&fit=crop&q=80&w=800'; // onions
+        return '/images/onions.jpg';
     }
     if (name.includes('potato')) {
-        return 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&q=80&w=800'; // potatoes
+        return '/images/potatoes.jpg';
     }
     if (name.includes('cotton')) {
         return 'https://images.unsplash.com/photo-1502099955403-12a832ecbf53?auto=format&fit=crop&q=80&w=800'; // cotton

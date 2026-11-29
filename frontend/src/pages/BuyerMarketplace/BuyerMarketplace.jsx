@@ -12,6 +12,8 @@ export default function BuyerMarketplace() {
     const [category, setCategory] = useState('All');
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
+    const [reloadKey, setReloadKey] = useState(0);
     const [watchlistedIds, setWatchlistedIds] = useState(new Set());
     const [actionError, setActionError] = useState('');
     const navigate = useNavigate();
@@ -19,33 +21,43 @@ export default function BuyerMarketplace() {
     const categories = ['All', 'Grains', 'Pulses', 'Spices', 'Oilseeds', 'Fruits & Veg'];
 
     useEffect(() => {
+        const controller = new AbortController();
         const fetchMarketplace = async () => {
             setLoading(true);
+            setLoadError('');
             try {
                 const token = localStorage.getItem('fc_token');
-                // Dynamically build URL with search parameters
                 let url = `${API_BASE_URL}/api/marketplace?category=${encodeURIComponent(category)}`;
                 if (search.trim()) {
                     url += `&search=${encodeURIComponent(search.trim())}`;
                 }
 
-                const res = await fetch(url, { headers: { 'Authorization': `Bearer ${token}` } });
+                const res = await fetch(url, {
+                    headers: { Authorization: `Bearer ${token}` },
+                    signal: controller.signal
+                });
                 const data = await res.json();
-                if (!res.ok || !data.success) throw new Error(t('failed_load_listings'));
+                if (!res.ok || !data.success) throw new Error(data.message || t('failed_load_listings'));
                 setProducts(sanitizeProductsList(data.products));
-            } catch (e) {
-                console.error("Fetch marketplace failed:", e);
+            } catch (error) {
+                if (error.name !== 'AbortError') {
+                    console.error('Fetch marketplace failed:', error);
+                    setLoadError(error.message || t('failed_load_listings'));
+                    setProducts([]);
+                }
             } finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
 
-        // Add a slight debounce behavior to prevent over-fetching while typing
         const debounce = setTimeout(() => {
             fetchMarketplace();
         }, 300);
-        return () => clearTimeout(debounce);
-    }, [search, category]);
+        return () => {
+            clearTimeout(debounce);
+            controller.abort();
+        };
+    }, [search, category, reloadKey]);
 
     useEffect(() => {
         const token = localStorage.getItem('fc_token');
@@ -146,7 +158,11 @@ export default function BuyerMarketplace() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '24px' }}>
-                {loading ? <div style={{ color: 'var(--color-green-deep)', fontWeight: 600 }}>{t('loading_marketplace') || 'Loading marketplace...'}</div> :
+                {loading ? <div role="status" style={{ color: 'var(--color-green-deep)', fontWeight: 600 }}>{t('loading_marketplace') || 'Loading marketplace...'}</div> :
+                    loadError ? <div role="alert" style={{ color: '#A32222', background: '#FFEBEE', padding: 16, borderRadius: 12 }}>
+                        <p style={{ marginBottom: 12 }}>{loadError}</p>
+                        <button type="button" onClick={() => setReloadKey((key) => key + 1)} style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{t('retry') || 'Try again'}</button>
+                    </div> :
                     filtered.length === 0 ? <div style={{ color: 'var(--color-green-dark)' }}>{t('no_marketplace_products') || 'No products found matching your active filters.'}</div> :
                         filtered.map(item => (
                             <div key={item.id} style={{ border: '1px solid var(--color-green-very-light)', borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--color-white)', transition: 'transform 0.2s' }}>

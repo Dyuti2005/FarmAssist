@@ -10,6 +10,7 @@
     "migrate": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "test:crop": "node --test tests/cropController.test.js",
+    "test:payments": "node --test tests/paymentController.test.js tests/orderCheckout.test.js",
     "test:crop:db": "node tests/cropDatabase.integration.js",
     "test:crop:api": "node tests/cropApi.integration.js",
     "db:push": "prisma db push",

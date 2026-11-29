@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, LogOut, User, MapPin, Building, Phone, Mail, ShoppingCart, ShieldCheck } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { useLanguage } from '../../context/LanguageContext';
 
 export default function BuyerProfile() {
     const { lang, t } = useLanguage();
+    const navigate = useNavigate();
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
 
@@ -128,7 +129,7 @@ export default function BuyerProfile() {
                                 localStorage.removeItem('fc_auth');
                                 localStorage.removeItem('fc_role');
                                 localStorage.removeItem('fc_token');
-                                window.location.href = '/role-selection';
+                                navigate('/role-selection', { replace: true });
                             }}
                             style={{
                                 backgroundColor: 'white', border: '2px solid #FF5252', color: '#FF5252',

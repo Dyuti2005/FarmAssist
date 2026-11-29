@@ -1,13 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const { verifyToken, requireRole } = require('../middleware/authMiddleware');
-const paymentController = require('../controllers/paymentController');
 
 const authRoutes = require('./authRoutes');
 
 // Unprotected routes
 router.use('/auth', authRoutes);
-router.post('/webhooks/razorpay', paymentController.handleWebhook);
 
 const farmerRoutes = require('./farmerRoutes');
 const cropRoutes = require('./cropRoutes');

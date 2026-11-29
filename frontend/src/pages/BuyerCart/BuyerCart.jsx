@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Trash2, ShoppingCart, Plus, Minus, Package } from 'lucide-react';
+import { ArrowLeft, Trash2, ShoppingCart, Plus, Minus, Package, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getProductImage } from '../../utils/imageMapper';
 import { sanitizeProduct } from '../../utils/dataCleaner';
@@ -13,17 +13,22 @@ export default function BuyerCart() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [placingOrder, setPlacingOrder] = useState(false);
+    const [summaryOpen, setSummaryOpen] = useState(false);
+    const [checkoutOrderId, setCheckoutOrderId] = useState(null);
+    const [checkoutError, setCheckoutError] = useState(null);
+    const [busyItems, setBusyItems] = useState(new Set());
 
     const token = localStorage.getItem('fc_token');
 
     const fetchCart = async () => {
+        setError(null);
         try {
             setLoading(true);
             const res = await fetch(`${API_BASE_URL}/api/cart`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             const data = await res.json();
-            if (data.success) {
+            if (res.ok && data.success && Array.isArray(data.cart)) {
                 // Sanitize the nested product in each cart item
                 const sanitizedCart = data.cart.map(item => {
                     if (item.product) {
@@ -33,10 +38,10 @@ export default function BuyerCart() {
                 });
                 setCartItems(sanitizedCart);
             } else {
-                setError(t('failed_load_cart'));
+                throw new Error(data.message || t('failed_load_cart'));
             }
         } catch (e) {
-            setError(t('network_cart_error'));
+            setError(e.message || t('network_cart_error'));
             console.error(e);
         } finally {
             setLoading(false);
@@ -51,6 +56,8 @@ export default function BuyerCart() {
         const newQty = currentQty + amount;
         if (newQty <= 0) return;
 
+        setBusyItems((current) => new Set(current).add(id));
+        setError(null);
         try {
             const res = await fetch(`${API_BASE_URL}/api/cart/${id}`, {
                 method: 'PUT',
@@ -61,59 +68,89 @@ export default function BuyerCart() {
                 body: JSON.stringify({ quantity: newQty })
             });
             const data = await res.json();
-            if (data.success) {
-                fetchCart(); // Re-fetch to get nested product expansions automatically sync'd and sanitized
-            } else {
-                alert(t('failed_update_quantity'));
-            }
+            if (!res.ok || !data.success) throw new Error(data.message || t('failed_update_quantity'));
+            await fetchCart();
         } catch (e) {
             console.error(e);
-            alert(t('error_update_quantity'));
+            setError(e.message || t('error_update_quantity'));
+        } finally {
+            setBusyItems((current) => {
+                const next = new Set(current);
+                next.delete(id);
+                return next;
+            });
         }
     };
 
     const removeItem = async (id) => {
+        setBusyItems((current) => new Set(current).add(id));
+        setError(null);
         try {
             const res = await fetch(`${API_BASE_URL}/api/cart/${id}`, {
                 method: 'DELETE',
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            if (res.ok) {
-                setCartItems(cartItems.filter(item => item.id !== id));
-            }
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.message || t('failed_remove_cart_item'));
+            setCartItems((items) => items.filter(item => item.id !== id));
         } catch (e) {
             console.error("Failed to delete", e);
+            setError(e.message || t('failed_remove_cart_item'));
+        } finally {
+            setBusyItems((current) => {
+                const next = new Set(current);
+                next.delete(id);
+                return next;
+            });
         }
     };
 
     const placeOrder = async () => {
         if (cartItems.length === 0) return;
-        if (!window.confirm(t('confirm_place_order'))) return;
+        setCheckoutError(null);
+        setSummaryOpen(true);
+    };
 
+    const continueToPayment = async () => {
         setPlacingOrder(true);
-        setError(null);
+        setCheckoutError(null);
         try {
-            const res = await fetch(`${API_BASE_URL}/api/orders`, {
+            let orderId = checkoutOrderId;
+            if (!orderId) {
+                const orderRes = await fetch(`${API_BASE_URL}/api/orders`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const orderData = await orderRes.json();
+                if (!orderRes.ok || !orderData.success || !orderData.order?.id) {
+                    throw new Error(orderData.message || t('failed_place_order'));
+                }
+                orderId = orderData.order.id;
+                setCheckoutOrderId(orderId);
+            }
+
+            const paymentRes = await fetch(`${API_BASE_URL}/api/payments/order/${orderId}/create`, {
                 method: 'POST',
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            const data = await res.json();
-
-            if (data.success) {
-                setCartItems([]);
-                alert(t('order_placed_success'));
-                navigate('/orders');
-            } else {
-                setError(t('failed_place_order'));
+            const paymentData = await paymentRes.json();
+            if (!paymentRes.ok || !paymentData.success) {
+                throw new Error(paymentData.message || t('payment_init_failed'));
             }
-        } catch (e) {
-            setError(t('network_place_order_error'));
+
+            setSummaryOpen(false);
+            navigate(`/buyer/orders/${orderId}`, { state: { openCheckout: true } });
+        } catch (checkoutFailure) {
+            setCheckoutError(checkoutFailure.message || t('network_place_order_error'));
         } finally {
             setPlacingOrder(false);
         }
     };
 
-    const subtotal = cartItems.reduce((acc, item) => acc + item.subtotal, 0);
+    const subtotal = cartItems.reduce((acc, item) => {
+        const price = item.product?.price ?? item.priceAtAdd;
+        return acc + (item.quantity * price);
+    }, 0);
 
     return (
         <div style={{ paddingBottom: '40px' }}>
@@ -126,11 +163,109 @@ export default function BuyerCart() {
                     <ShoppingCart size={36} color="var(--color-green-primary)" /> {t('my_cart') || 'My Cart'}
                 </h1>
                 <p style={{ color: 'var(--color-green-dark)', fontSize: '1.1rem', fontWeight: 500 }}>{t('cart_desc') || 'Review your selected produce before organizing contracts.'}</p>
+                {summaryOpen && (
+                    <div
+                        role="presentation"
+                        onMouseDown={(event) => {
+                            if (event.target === event.currentTarget && !placingOrder) setSummaryOpen(false);
+                        }}
+                        style={{
+                            position: 'fixed',
+                            inset: 0,
+                            zIndex: 1000,
+                            backgroundColor: 'rgba(0, 0, 0, 0.45)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: '20px'
+                        }}
+                    >
+                        <section
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="checkout-summary-title"
+                            style={{
+                                width: 'min(560px, 100%)',
+                                maxHeight: '85vh',
+                                overflowY: 'auto',
+                                backgroundColor: 'white',
+                                padding: '28px',
+                                borderRadius: '20px',
+                                boxShadow: '0 12px 40px rgba(0,0,0,0.2)'
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+                                <h2 id="checkout-summary-title" style={{ margin: 0, color: 'var(--color-green-deep)', fontWeight: 900 }}>
+                                    {t('order_summary') || 'Order Summary'}
+                                </h2>
+                                <button
+                                    type="button"
+                                    disabled={placingOrder}
+                                    onClick={() => setSummaryOpen(false)}
+                                    aria-label={t('close') || 'Close'}
+                                    style={{ border: 0, background: 'transparent', color: 'var(--color-green-deep)', cursor: 'pointer' }}
+                                >
+                                    <X size={22} />
+                                </button>
+                            </div>
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
+                                {cartItems.map((item) => {
+                                    const price = item.product?.price ?? item.priceAtAdd;
+                                    return (
+                                        <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', color: 'var(--color-green-dark)' }}>
+                                            <span>{item.product?.productName || item.product?.title} — {item.quantity} {item.product?.unit}</span>
+                                            <strong style={{ color: 'var(--color-green-deep)', whiteSpace: 'nowrap' }}>
+                                                ₹{(item.quantity * price).toFixed(2)}
+                                            </strong>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--color-green-very-light)', paddingTop: '16px', marginBottom: '20px', fontWeight: 900, color: 'var(--color-green-deep)', fontSize: '1.2rem' }}>
+                                <span>{t('total_payable') || 'Total Payable'}</span>
+                                <span>₹{subtotal.toFixed(2)}</span>
+                            </div>
+
+                            {checkoutError && (
+                                <div role="alert" style={{ backgroundColor: '#FFEBEE', color: '#D32F2F', padding: '12px 16px', borderRadius: '12px', marginBottom: '16px', fontWeight: 600 }}>
+                                    {checkoutError}
+                                </div>
+                            )}
+
+                            <p style={{ color: 'var(--color-green-dark)', margin: '0 0 18px', lineHeight: 1.5 }}>
+                                {t('payment_step_description') || 'Your order will remain pending until Razorpay confirms your payment.'}
+                            </p>
+                            <button
+                                type="button"
+                                onClick={continueToPayment}
+                                disabled={placingOrder || cartItems.length === 0}
+                                style={{
+                                    width: '100%',
+                                    padding: '14px',
+                                    backgroundColor: 'var(--color-green-primary)',
+                                    color: 'white',
+                                    borderRadius: '12px',
+                                    border: 'none',
+                                    fontWeight: 800,
+                                    cursor: placingOrder ? 'wait' : 'pointer',
+                                    opacity: placingOrder ? 0.7 : 1
+                                }}
+                            >
+                                {placingOrder
+                                    ? (t('preparing_payment') || 'Preparing secure payment...')
+                                    : (t('continue_to_payment') || 'Continue to Payment')}
+                            </button>
+                        </section>
+                    </div>
+                )}
             </div>
 
             {error ? (
-                <div style={{ backgroundColor: '#FFEBEE', color: '#D32F2F', padding: '24px', borderRadius: '16px', fontWeight: 700 }}>
+                <div role="alert" style={{ backgroundColor: '#FFEBEE', color: '#D32F2F', padding: '24px', borderRadius: '16px', fontWeight: 700 }}>
                     {error}
+                    <button type="button" onClick={fetchCart} style={{ display: 'block', marginTop: 12, color: 'var(--color-green-deep)', fontWeight: 700 }}>{t('retry') || 'Try again'}</button>
                 </div>
             ) : loading ? (
                 <div style={{ color: 'var(--color-green-deep)', fontWeight: 600 }}>{t('loading_cart') || 'Loading cart items...'}</div>
@@ -169,14 +304,14 @@ export default function BuyerCart() {
 
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--color-bg-lightest)', borderRadius: '12px', border: '1px solid var(--color-green-very-light)' }}>
-                                        <button disabled={item.product?.status !== 'AVAILABLE'} onClick={() => updateQuantity(item.id, item.quantity, -1)} style={{ padding: '8px', border: 'none', backgroundColor: 'transparent', cursor: item.product?.status !== 'AVAILABLE' ? 'not-allowed' : 'pointer', color: 'var(--color-green-deep)', opacity: item.product?.status !== 'AVAILABLE' ? 0.4 : 1 }}><Minus size={16} /></button>
+                                        <button disabled={busyItems.has(item.id) || item.product?.status !== 'AVAILABLE'} onClick={() => updateQuantity(item.id, item.quantity, -1)} style={{ padding: '8px', border: 'none', backgroundColor: 'transparent', cursor: item.product?.status !== 'AVAILABLE' ? 'not-allowed' : 'pointer', color: 'var(--color-green-deep)', opacity: item.product?.status !== 'AVAILABLE' ? 0.4 : 1 }} aria-label={t('decrease_quantity')}><Minus size={16} /></button>
                                         <div style={{ padding: '0 12px', fontWeight: 800, color: 'var(--color-green-deep)', opacity: item.product?.status !== 'AVAILABLE' ? 0.4 : 1 }}>{item.quantity} {item.product?.unit}</div>
-                                        <button disabled={item.product?.status !== 'AVAILABLE' || item.quantity >= item.product?.quantity} onClick={() => updateQuantity(item.id, item.quantity, 1)} style={{ padding: '8px', border: 'none', backgroundColor: 'transparent', cursor: (item.product?.status !== 'AVAILABLE' || item.quantity >= item.product?.quantity) ? 'not-allowed' : 'pointer', color: 'var(--color-green-deep)', opacity: (item.product?.status !== 'AVAILABLE' || item.quantity >= item.product?.quantity) ? 0.4 : 1 }}><Plus size={16} /></button>
+                                        <button disabled={busyItems.has(item.id) || item.product?.status !== 'AVAILABLE' || item.quantity >= item.product?.quantity} onClick={() => updateQuantity(item.id, item.quantity, 1)} style={{ padding: '8px', border: 'none', backgroundColor: 'transparent', cursor: (item.product?.status !== 'AVAILABLE' || item.quantity >= item.product?.quantity) ? 'not-allowed' : 'pointer', color: 'var(--color-green-deep)', opacity: (item.product?.status !== 'AVAILABLE' || item.quantity >= item.product?.quantity) ? 0.4 : 1 }} aria-label={t('increase_quantity')}><Plus size={16} /></button>
                                     </div>
                                     <div style={{ fontSize: '1.2rem', fontWeight: 900, color: 'var(--color-green-deep)', minWidth: '100px', textAlign: 'right' }}>
                                         ₹{item.subtotal}
                                     </div>
-                                    <button onClick={() => removeItem(item.id)} style={{ padding: '8px', backgroundColor: '#FFEBEE', color: '#D32F2F', border: 'none', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title={t('remove_item')}>
+                                    <button disabled={busyItems.has(item.id)} onClick={() => removeItem(item.id)} style={{ padding: '8px', backgroundColor: '#FFEBEE', color: '#D32F2F', border: 'none', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: busyItems.has(item.id) ? 0.5 : 1 }} title={t('remove_item')} aria-label={t('remove_item')}>
                                         <Trash2 size={18} />
                                     </button>
                                 </div>

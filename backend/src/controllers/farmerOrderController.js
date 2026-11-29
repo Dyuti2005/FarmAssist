@@ -22,6 +22,14 @@ exports.getFarmerOrders = async (req, res) => {
             where: {
                 product: {
                     farmerId: farmerId
+                },
+                order: {
+                    is: {
+                        OR: [
+                            { status: { not: 'PENDING' } },
+                            { payments: { some: { status: 'PAID' } } }
+                        ]
+                    }
                 }
             },
             include: {
@@ -85,6 +93,14 @@ exports.getFarmerOrderDetails = async (req, res) => {
                 orderId: id,
                 product: {
                     farmerId: farmerId
+                },
+                order: {
+                    is: {
+                        OR: [
+                            { status: { not: 'PENDING' } },
+                            { payments: { some: { status: 'PAID' } } }
+                        ]
+                    }
                 }
             },
             include: {
@@ -146,6 +162,15 @@ exports.updateFarmerOrderStatus = async (req, res) => {
         }
 
         await prisma.$transaction(async (tx) => {
+            const order = await tx.order.findUnique({
+                where: { id },
+                include: { payments: { where: { status: 'PAID' }, select: { id: true } } }
+            });
+            if (!order) throw new Error('NOT_FOUND');
+            if (order.status === 'PENDING' && order.payments.length === 0) {
+                throw new Error('PAYMENT_REQUIRED');
+            }
+
             const items = await tx.orderItem.findMany({
                 where: { orderId: id, product: { farmerId: farmerId } }
             });
@@ -191,6 +216,9 @@ exports.updateFarmerOrderStatus = async (req, res) => {
         console.error("Failed to update status:", e);
         if (e.message === "NOT_FOUND") {
             return res.status(404).json({ success: false, message: "Order not found or zero items mapped to you." });
+        }
+        if (e.message === "PAYMENT_REQUIRED") {
+            return res.status(409).json({ success: false, message: "This order is not available until payment is verified." });
         }
         if (e.message.startsWith("INVALID_TRANSITION_")) {
             return res.status(400).json({ success: false, message: `Cannot change status of a ${e.message.split('INVALID_TRANSITION_')[1].toLowerCase()} order item.` });

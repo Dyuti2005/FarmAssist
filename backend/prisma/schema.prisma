@@ -138,6 +138,7 @@ model DigitalTwinActivity {
 model Order {
   id                        String      @id @default(uuid())
   buyerId                   String
+  checkoutKey               String?     @unique
   productId                 String?
   totalAmount               Float       @default(0.0)
   status                    String      @default("PENDING")
@@ -201,6 +202,8 @@ model CartItem {
   updatedAt  DateTime @updatedAt
   buyer      User     @relation(fields: [buyerId], references: [id])
   product    Product  @relation(fields: [productId], references: [id])
+
+  @@unique([buyerId, productId])
 }
 
 model WatchlistItem {
@@ -218,6 +221,7 @@ model WatchlistItem {
 model Payment {
   id                String   @id @default(uuid())
   orderId           String
+  intentKey         String?  @unique
   amount            Float
   currency          String   @default("INR")
   status            String   @default("PENDING")
@@ -226,6 +230,11 @@ model Payment {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   razorpayOrderId   String?  @unique
+  razorpayQrCodeId  String?  @unique
+  razorpayQrImageUrl String?
+  razorpayQrExpiresAt DateTime?
+  razorpayQrStatus  String?
+  activePaymentMethod String?
   razorpaySignature String?
   order             Order    @relation(fields: [orderId], references: [id])
 }

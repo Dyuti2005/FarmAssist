@@ -138,6 +138,7 @@ export default function Auth({ defaultView = "login" }) {
     const [formData, setFormData] = useState({ mobile: '', password: '', name: '', location: '' });
     const [errors, setErrors] = useState({});
     const [voiceWizardVisible, setVoiceWizardVisible] = useState(false);
+    const [apiNotice, setApiNotice] = useState(null);
 
     const handleValidation = () => {
         let newErrors = {};
@@ -157,11 +158,9 @@ export default function Auth({ defaultView = "login" }) {
         return Object.keys(newErrors).length === 0;
     };
 
-    const [apiError, setApiError] = useState(null);
-
     const handleLogin = async (e) => {
         e.preventDefault();
-        setApiError(null);
+        setApiNotice(null);
         if (!handleValidation()) return;
 
         try {
@@ -173,21 +172,25 @@ export default function Auth({ defaultView = "login" }) {
             const data = await res.json();
 
             if (res.ok) {
+                const authenticatedRole = data.role?.toLowerCase();
+                if (!data.token || !['buyer', 'farmer'].includes(authenticatedRole)) {
+                    throw new Error('Login response did not include a valid session.');
+                }
                 localStorage.setItem('fc_auth', 'true');
                 localStorage.setItem('fc_token', data.token);
-                localStorage.setItem('fc_role', role);
-                navigate(role === 'buyer' ? '/buyer-dashboard' : '/dashboard', { replace: true });
+                localStorage.setItem('fc_role', authenticatedRole);
+                navigate(authenticatedRole === 'buyer' ? '/buyer-dashboard' : '/dashboard', { replace: true });
             } else {
-                setApiError(data.message || 'Login failed');
+                setApiNotice({ type: 'error', message: data.message || 'Login failed' });
             }
         } catch (err) {
-            setApiError('Unable to connect to server');
+            setApiNotice({ type: 'error', message: err.message || 'Unable to connect to server' });
         }
     };
 
     const handleRegister = async (e) => {
         e.preventDefault();
-        setApiError(null);
+        setApiNotice(null);
         if (!handleValidation()) return;
 
         try {
@@ -205,18 +208,13 @@ export default function Auth({ defaultView = "login" }) {
             const data = await res.json();
 
             if (res.ok) {
-                // Auto-login after registration or just redirect like before
-                localStorage.setItem('fc_auth', 'true');
-                localStorage.setItem('fc_role', role);
-                // Also set token if API returned it (currently register doesn't return token, so we just let them go to onboarding, but typically we should log them in)
-                // We'll just continue the flow. Protected queries won't work without token, so let's navigate to login
                 setView('login');
-                setApiError('Registration successful! Please log in.');
+                setApiNotice({ type: 'success', message: 'Registration successful! Please log in.' });
             } else {
-                setApiError(data.message || 'Registration failed');
+                setApiNotice({ type: 'error', message: data.message || 'Registration failed' });
             }
         } catch (err) {
-            setApiError('Unable to connect to server');
+            setApiNotice({ type: 'error', message: err.message || 'Unable to connect to server' });
         }
     };
 
@@ -325,9 +323,13 @@ export default function Auth({ defaultView = "login" }) {
                         </div>
                     )}
 
-                    {apiError && (
-                        <div style={{ color: '#D32F2F', backgroundColor: '#FFEBEE', padding: '12px', borderRadius: '8px', marginBottom: '20px', fontSize: '0.9rem', fontWeight: 600, textAlign: 'center' }}>
-                            {apiError}
+                    {apiNotice && (
+                        <div role={apiNotice.type === 'error' ? 'alert' : 'status'} style={{
+                            color: apiNotice.type === 'success' ? '#2E7D32' : apiNotice.type === 'warning' ? '#8A5A00' : apiNotice.type === 'info' ? '#155A8A' : '#D32F2F',
+                            backgroundColor: apiNotice.type === 'success' ? '#E8F5E9' : apiNotice.type === 'warning' ? '#FFF8E1' : apiNotice.type === 'info' ? '#E3F2FD' : '#FFEBEE',
+                            padding: '12px', borderRadius: '8px', marginBottom: '20px', fontSize: '0.9rem', fontWeight: 600, textAlign: 'center'
+                        }}>
+                            {apiNotice.message}
                         </div>
                     )}
 
