@@ -3,6 +3,8 @@ import { ArrowLeft, Plus, Trash2, Edit, Package, DollarSign, MapPin, ShieldCheck
 import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { useLanguage } from '../../context/LanguageContext';
+import { getDateLocale, translateUnit } from '../../utils/i18nHelpers';
+import { translateCropName, translatePlaceName } from '../../utils/textTranslator.js';
 
 const sampleListings = [
     { id: 'sample-wheat', cropKey: 'wheat', image: '/images/wheat.png', quantity: 1200, price: 28, qualityKey: 'grade_premium', location: 'Dharwad, Karnataka' },
@@ -12,7 +14,8 @@ const sampleListings = [
 ];
 
 export default function Marketplace() {
-    const { t } = useLanguage();
+    const { t, lang } = useLanguage();
+    const dateLocale = getDateLocale(lang);
     const [products, setProducts] = useState([]);
     const [crops, setCrops] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -221,7 +224,7 @@ export default function Marketplace() {
                             </select>
                         </div>
                         <div>
-                            <label style={{ display: 'block', color: 'var(--color-green-dark)', fontWeight: 600, marginBottom: '8px' }}>{t('price_per_selected_unit')} (₹/{formData.unit})</label>
+                            <label style={{ display: 'block', color: 'var(--color-green-dark)', fontWeight: 600, marginBottom: '8px' }}>{t('price_per_selected_unit')} (₹/{translateUnit(formData.unit, t)})</label>
                             <input type="number" required min="0.01" step="0.01" value={formData.price} onChange={e => setFormData({ ...formData, price: e.target.value })} style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--color-green-light)', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', outline: 'none' }} placeholder="23.00" />
                         </div>
 
@@ -260,18 +263,18 @@ export default function Marketplace() {
                                     <div className="farmer-marketplace-sample-metrics">
                                         <div>
                                             <span>{t('available_quantity')}</span>
-                                            <strong>{listing.quantity.toLocaleString('en-IN')} kg</strong>
+                                            <strong>{listing.quantity.toLocaleString(dateLocale)} {translateUnit('kg', t)}</strong>
                                         </div>
                                         <div>
                                             <span>{t('price_per_kg_label')}</span>
-                                            <strong>₹{listing.price} / kg</strong>
+                                            <strong>₹{listing.price} / {translateUnit('kg', t)}</strong>
                                         </div>
                                     </div>
                                     <div className="farmer-marketplace-sample-location">
                                         <MapPin size={17} />
                                         <div>
                                             <span>{t('farm_location')}</span>
-                                            <strong>{listing.location}</strong>
+                                            <strong>{translatePlaceName(listing.location, lang)}</strong>
                                         </div>
                                     </div>
                                 </div>
@@ -284,7 +287,7 @@ export default function Marketplace() {
                     {products.map(p => (
                         <div key={p.id} style={{ backgroundColor: 'var(--color-white)', padding: '24px', borderRadius: '20px', boxShadow: '0 4px 16px rgba(0,0,0,0.03)', border: '1px solid var(--color-green-very-light)', display: 'flex', flexDirection: 'column' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                                <h3 style={{ margin: 0, color: 'var(--color-green-deep)', fontSize: '1.25rem', fontWeight: 800, lineHeight: 1.3 }}>{p.productName}</h3>
+                                <h3 style={{ margin: 0, color: 'var(--color-green-deep)', fontSize: '1.25rem', fontWeight: 800, lineHeight: 1.3 }}>{translateCropName(p.productName, lang)}</h3>
                                 <div style={{
                                     padding: '4px 8px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 800,
                                     backgroundColor: p.status === 'AVAILABLE' ? 'rgba(22, 138, 74, 0.1)' : 'rgba(0,0,0,0.05)',
@@ -296,12 +299,12 @@ export default function Marketplace() {
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1, marginBottom: '24px' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', fontWeight: 600 }}>
-                                    <Package size={18} color="var(--color-green-medium)" /> {p.quantity} {p.unit}
+                                    <Package size={18} color="var(--color-green-medium)" /> {p.quantity} {translateUnit(p.unit, t)}
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', fontWeight: 600 }}>
-                                    <DollarSign size={18} color="var(--color-green-medium)" /> ₹{p.price} / {p.unit}
+                                    <DollarSign size={18} color="var(--color-green-medium)" /> ₹{p.price} / {translateUnit(p.unit, t)}
                                 </div>
-                                {p.crop && <div style={{ color: 'var(--color-green-dark)', fontSize: '.9rem' }}>{t('crop')} : {p.crop.cropName}{p.crop.variety ? ` · ${p.crop.variety}` : ''}</div>}
+                                {p.crop && <div style={{ color: 'var(--color-green-dark)', fontSize: '.9rem' }}>{t('crop')} : {translateCropName(p.crop.cropName, lang)}{p.crop.variety ? ` · ${translateCropName(p.crop.variety, lang)}` : ''}</div>}
                             </div>
 
                             <div style={{ display: 'flex', gap: '12px', borderTop: '1px solid var(--color-green-very-light)', paddingTop: '16px' }}>

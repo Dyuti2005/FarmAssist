@@ -20,6 +20,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { formatFarmSize } from '../../utils/farmSize.js';
 import { cropProfileDefaults, farmerProfileDefaults } from '../../constants/farmerProfileDefaults.js';
+import { translateCropName, translatePlaceName } from '../../utils/textTranslator.js';
 
 const cropImageMap = [
     ['rice', '/images/rice.png'],
@@ -236,7 +237,7 @@ export default function CropPassport() {
         {
             icon: MapPin,
             label: t('location') || 'Location',
-            value: profile?.farmLocation || t('data_not_available')
+            value: profile?.farmLocation ? translatePlaceName(profile.farmLocation, lang) : t('data_not_available')
         },
         {
             icon: Tractor,
@@ -709,9 +710,9 @@ export default function CropPassport() {
                         <Sprout size={15} />
                         {t('cp_overview') || 'Crop Overview'}
                     </div>
-                    <h2>{crop.cropName}</h2>
+                    <h2>{translateCropName(crop.cropName, lang)}</h2>
                     <p className="passport-hero-variety">
-                        {crop.variety || t('data_not_available')}
+                        {crop.variety ? translateCropName(crop.variety, lang) : t('data_not_available')}
                     </p>
 
                     <div className="passport-detail-grid">
@@ -746,7 +747,7 @@ export default function CropPassport() {
                     </div>
                 </div>
                 <div className="passport-hero-image">
-                    <img src={cropImage} alt={`${crop.cropName} crop`} />
+                    <img src={cropImage} alt={translateCropName(crop.cropName, lang)} />
                 </div>
             </section>
 
@@ -808,7 +809,7 @@ export default function CropPassport() {
                     <div className="passport-qr-wrap">
                         {qrDataUrl ? (
                             <div className="passport-qr">
-                                <img src={qrDataUrl} alt="Crop passport QR code" />
+                                <img src={qrDataUrl} alt={t('crop_passport_qr_alt') || "Crop passport QR code"} />
                             </div>
                         ) : (
                             <div className="passport-qr-placeholder"><QrCode size={42} /></div>
@@ -840,7 +841,7 @@ export default function CropPassport() {
                                         type="button"
                                         className="passport-copy-button"
                                         onClick={() => copyValue(passport.contractAddress, 'contract')}
-                                        title={copied === 'contract' ? 'Copied' : 'Copy'}
+                                        title={copied === 'contract' ? (t('copied_label') || 'Copied') : (t('copy_label') || 'Copy')}
                                     >
                                         <Copy size={14} />
                                     </button>
@@ -856,7 +857,7 @@ export default function CropPassport() {
                                         type="button"
                                         className="passport-copy-button"
                                         onClick={() => copyValue(passport.dataHash, 'data')}
-                                        title={copied === 'data' ? 'Copied' : 'Copy'}
+                                        title={copied === 'data' ? (t('copied_label') || 'Copied') : (t('copy_label') || 'Copy')}
                                     >
                                         <Copy size={14} />
                                     </button>

@@ -4,9 +4,10 @@ import { Mic, ArrowRight, Sun, Leaf, ShoppingBag, ShieldCheck, ShoppingCart, Act
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { formatFarmSize } from '../../utils/farmSize.js';
+import { translateCropName, translatePersonName } from '../../utils/textTranslator.js';
 
 export default function Dashboard() {
-    const { t } = useLanguage();
+    const { t, lang } = useLanguage();
 
     const [farmerData, setFarmerData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -71,9 +72,10 @@ export default function Dashboard() {
         </div>
     );
 
-    const firstName = farmerData?.profile?.user?.name ? farmerData.profile.user.name.split(' ')[0] : t('farmer') || 'Farmer';
+    const rawFirstName = farmerData?.profile?.user?.name ? farmerData.profile.user.name.split(' ')[0] : null;
+    const firstName = rawFirstName ? translatePersonName(rawFirstName, lang) : (t('farmer') || 'Farmer');
     const activeCrop = farmerData?.crops?.[0];
-    const primaryCrop = activeCrop?.cropName || t('crop_empty_title');
+    const primaryCrop = activeCrop?.cropName ? translateCropName(activeCrop.cropName, lang) : t('crop_empty_title');
     const stageLabel = activeCrop?.status ? t(`stage_${activeCrop.status.toLowerCase()}`) || activeCrop.status : t('data_not_available');
     const farmSize = formatFarmSize(farmerData?.profile?.farmSize, t('acres') || 'acres');
 

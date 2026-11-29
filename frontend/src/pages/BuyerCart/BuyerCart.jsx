@@ -5,9 +5,11 @@ import { getProductImage } from '../../utils/imageMapper';
 import { sanitizeProduct } from '../../utils/dataCleaner';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
+import { translateUnit } from '../../utils/i18nHelpers';
+import { translateCropName, translatePersonName } from '../../utils/textTranslator.js';
 
 export default function BuyerCart() {
-    const { t } = useLanguage();
+    const { t, lang } = useLanguage();
     const navigate = useNavigate();
     const [cartItems, setCartItems] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -214,7 +216,7 @@ export default function BuyerCart() {
                                     const price = item.product?.price ?? item.priceAtAdd;
                                     return (
                                         <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', color: 'var(--color-green-dark)' }}>
-                                            <span>{item.product?.productName || item.product?.title} — {item.quantity} {item.product?.unit}</span>
+                                            <span>{translateCropName(item.product?.productName || item.product?.title, lang)} — {item.quantity} {translateUnit(item.product?.unit, t)}</span>
                                             <strong style={{ color: 'var(--color-green-deep)', whiteSpace: 'nowrap' }}>
                                                 ₹{(item.quantity * price).toFixed(2)}
                                             </strong>
@@ -289,15 +291,15 @@ export default function BuyerCart() {
                                         <img src={getProductImage(item.product?.productName || item.product?.title)} alt={item.product?.productName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                     </div>
                                     <div>
-                                        <h3 style={{ margin: '0 0 8px 0', color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800 }}>{item.product?.productName || item.product?.title}</h3>
-                                        <div style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem', marginBottom: '4px' }}>{t('listed_by') || 'Listed by'}: {item.product?.farmer}</div>
-                                        <div style={{ color: 'var(--color-green-primary)', fontWeight: 700 }}>₹{item.priceAtAdd} / {t(item.product?.unit?.toLowerCase()) || item.product?.unit}</div>
+                                        <h3 style={{ margin: '0 0 8px 0', color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800 }}>{translateCropName(item.product?.productName || item.product?.title, lang)}</h3>
+                                        <div style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem', marginBottom: '4px' }}>{t('listed_by') || 'Listed by'}: {translatePersonName(item.product?.farmer, lang)}</div>
+                                        <div style={{ color: 'var(--color-green-primary)', fontWeight: 700 }}>₹{item.priceAtAdd} / {translateUnit(item.product?.unit, t)}</div>
 
                                         {item.product?.status !== 'AVAILABLE' && (
                                             <div style={{ color: '#D32F2F', fontSize: '0.85rem', fontWeight: 700, marginTop: '8px' }}>{t('currently_unavailable') || 'Currently Unavailable'}</div>
                                         )}
                                         {item.product?.status === 'AVAILABLE' && item.quantity > item.product?.quantity && (
-                                            <div style={{ color: '#E65100', fontSize: '0.85rem', fontWeight: 700, marginTop: '8px' }}>{t('only_left')?.replace('{qty}', item.product?.quantity)?.replace('{unit}', (t(item.product?.unit?.toLowerCase()) || item.product?.unit)) || `Only ${item.product?.quantity} ${item.product?.unit} left`}</div>
+                                            <div style={{ color: '#E65100', fontSize: '0.85rem', fontWeight: 700, marginTop: '8px' }}>{t('only_left')?.replace('{qty}', item.product?.quantity)?.replace('{unit}', translateUnit(item.product?.unit, t)) || `Only ${item.product?.quantity} ${item.product?.unit} left`}</div>
                                         )}
                                     </div>
                                 </div>
@@ -305,7 +307,7 @@ export default function BuyerCart() {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--color-bg-lightest)', borderRadius: '12px', border: '1px solid var(--color-green-very-light)' }}>
                                         <button disabled={busyItems.has(item.id) || item.product?.status !== 'AVAILABLE'} onClick={() => updateQuantity(item.id, item.quantity, -1)} style={{ padding: '8px', border: 'none', backgroundColor: 'transparent', cursor: item.product?.status !== 'AVAILABLE' ? 'not-allowed' : 'pointer', color: 'var(--color-green-deep)', opacity: item.product?.status !== 'AVAILABLE' ? 0.4 : 1 }} aria-label={t('decrease_quantity')}><Minus size={16} /></button>
-                                        <div style={{ padding: '0 12px', fontWeight: 800, color: 'var(--color-green-deep)', opacity: item.product?.status !== 'AVAILABLE' ? 0.4 : 1 }}>{item.quantity} {item.product?.unit}</div>
+                                        <div style={{ padding: '0 12px', fontWeight: 800, color: 'var(--color-green-deep)', opacity: item.product?.status !== 'AVAILABLE' ? 0.4 : 1 }}>{item.quantity} {translateUnit(item.product?.unit, t)}</div>
                                         <button disabled={busyItems.has(item.id) || item.product?.status !== 'AVAILABLE' || item.quantity >= item.product?.quantity} onClick={() => updateQuantity(item.id, item.quantity, 1)} style={{ padding: '8px', border: 'none', backgroundColor: 'transparent', cursor: (item.product?.status !== 'AVAILABLE' || item.quantity >= item.product?.quantity) ? 'not-allowed' : 'pointer', color: 'var(--color-green-deep)', opacity: (item.product?.status !== 'AVAILABLE' || item.quantity >= item.product?.quantity) ? 0.4 : 1 }} aria-label={t('increase_quantity')}><Plus size={16} /></button>
                                     </div>
                                     <div style={{ fontSize: '1.2rem', fontWeight: 900, color: 'var(--color-green-deep)', minWidth: '100px', textAlign: 'right' }}>

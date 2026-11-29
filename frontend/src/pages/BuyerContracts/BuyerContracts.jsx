@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { FileText, MapPin, Calendar, ExternalLink, ShieldCheck, ArrowLeft, Download, CheckCircle, Clock } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { translateCropName, translatePersonName, translatePlaceName } from '../../utils/textTranslator.js';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
 export default function BuyerContracts() {
-    const { t } = useLanguage();
+    const { t, lang } = useLanguage();
     const [selectedContract, setSelectedContract] = useState(null);
 
     // STATIC STATE: Replace with real API data when backend supports /api/contracts
@@ -190,7 +191,7 @@ export default function BuyerContracts() {
                         <h1 style={{ color: 'var(--color-green-deep)', fontSize: '2rem', fontWeight: 900, marginBottom: '4px', letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: '12px' }}>
                             {t('contract_specs') || 'Contract Specs'}
                             <span style={{ backgroundColor: s.bg, color: s.color, padding: '4px 12px', borderRadius: '12px', fontSize: '0.85rem', fontWeight: 800, textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                                {s.icon} {t(`status_${s.label.toLowerCase().replace(/ /g, '_')}`) || s.label}
+                                {s.icon} {s.label}
                             </span>
                         </h1>
                         <p style={{ color: 'var(--color-green-dark)', fontSize: '1.05rem', fontWeight: 500, margin: 0 }}>{t('reviewing_agreement') || 'Reviewing agreement'} {selectedContract.id}</p>
@@ -200,7 +201,7 @@ export default function BuyerContracts() {
                 <div style={{ backgroundColor: 'var(--color-white)', padding: '32px', borderRadius: '24px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', paddingBottom: '24px', borderBottom: '1px solid var(--color-green-very-light)', marginBottom: '24px' }}>
                         <div>
-                            <h2 style={{ color: 'var(--color-green-deep)', fontSize: '1.5rem', fontWeight: 800, marginBottom: '8px' }}>{selectedContract.product}</h2>
+                            <h2 style={{ color: 'var(--color-green-deep)', fontSize: '1.5rem', fontWeight: 800, marginBottom: '8px' }}>{translateCropName(selectedContract.product, lang)}</h2>
                             <div style={{ color: 'var(--color-green-dark)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <ShieldCheck size={18} color="var(--color-green-primary)" /> {t('verified_agreement') || 'Verified Framework Agreement'}
                             </div>
@@ -213,12 +214,12 @@ export default function BuyerContracts() {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '24px', marginBottom: '32px' }}>
                         <div style={{ backgroundColor: 'var(--color-bg-lightest)', padding: '20px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)' }}>
                             <div style={{ color: 'var(--color-green-medium)', fontSize: '0.9rem', fontWeight: 600, marginBottom: '8px' }}>{t('partner_entity') || 'Partner Entity'}</div>
-                            <div style={{ color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800, marginBottom: '4px' }}>{selectedContract.farmer}</div>
-                            <div style={{ color: 'var(--color-green-dark)', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}><MapPin size={16} /> {selectedContract.location}</div>
+                            <div style={{ color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800, marginBottom: '4px' }}>{translatePersonName(selectedContract.farmer, lang)}</div>
+                            <div style={{ color: 'var(--color-green-dark)', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}><MapPin size={16} /> {translatePlaceName(selectedContract.location, lang)}</div>
                         </div>
                         <div style={{ backgroundColor: 'var(--color-bg-lightest)', padding: '20px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)' }}>
                             <div style={{ color: 'var(--color-green-medium)', fontSize: '0.9rem', fontWeight: 600, marginBottom: '8px' }}>{t('commitment') || 'Commitment'}</div>
-                            <div style={{ color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800, marginBottom: '4px' }}>{selectedContract.quantity}</div>
+                            <div style={{ color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800, marginBottom: '4px' }}>{selectedContract.quantity.replace(/\bQuintals?\b/i, t('quintal') || 'Quintal')}</div>
                             <div style={{ color: 'var(--color-green-dark)', fontSize: '0.95rem', fontWeight: 600 }}>{t('period') || 'Period'}: {selectedContract.startDate} {t('to') || 'to'} {selectedContract.endDate}</div>
                         </div>
                         <div style={{ backgroundColor: 'var(--color-bg-lightest)', padding: '20px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)' }}>
@@ -265,9 +266,9 @@ export default function BuyerContracts() {
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
                                 <div>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
-                                        <h3 style={{ color: 'var(--color-green-deep)', margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>{contract.product}</h3>
+                                        <h3 style={{ color: 'var(--color-green-deep)', margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>{translateCropName(contract.product, lang)}</h3>
                                         <div style={{ backgroundColor: s.bg, color: s.color, padding: '4px 12px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                            {s.icon} {t(`status_${s.label.toLowerCase().replace(/ /g, '_')}`) || s.label}
+                                            {s.icon} {s.label}
                                         </div>
                                     </div>
                                     <div style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
@@ -282,15 +283,15 @@ export default function BuyerContracts() {
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', backgroundColor: 'var(--color-bg-lightest)', padding: '20px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)' }}>
                                 <div>
                                     <div style={{ color: 'var(--color-green-medium)', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>{t('target_quantity') || 'Target Quantity'}</div>
-                                    <div style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800 }}>{contract.quantity}</div>
+                                    <div style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800 }}>{contract.quantity.replace(/\bQuintals?\b/i, t('quintal') || 'Quintal')}</div>
                                 </div>
                                 <div>
                                     <div style={{ color: 'var(--color-green-medium)', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>{t('partner_farmer') || 'Partner Farmer'}</div>
-                                    <div style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800 }}>{contract.farmer}</div>
+                                    <div style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800 }}>{translatePersonName(contract.farmer, lang)}</div>
                                 </div>
                                 <div>
                                     <div style={{ color: 'var(--color-green-medium)', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>{t('location') || 'Location'}</div>
-                                    <div style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}><MapPin size={16} color="var(--color-green-primary)" /> {contract.location}</div>
+                                    <div style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}><MapPin size={16} color="var(--color-green-primary)" /> {translatePlaceName(contract.location, lang)}</div>
                                 </div>
                                 <div>
                                     <div style={{ color: 'var(--color-green-medium)', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>{t('period') || 'Period'}</div>

@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { formatFarmSize } from '../../utils/farmSize.js';
+import { translateCropName, translatePlaceName } from '../../utils/textTranslator.js';
 
 const metricWithDemoFallback = (value, demoValue) => ({
     value: value !== null && value !== undefined && value !== '' ? value : demoValue,
@@ -92,9 +93,9 @@ export default function DigitalTwin() {
 
     const activeCrop = dtData?.crops?.find((crop) => crop.id === dtData.cropId);
     const activeStageKey = activeCrop?.status ? `stage_${activeCrop.status.toLowerCase()}` : '';
-    const primaryCrop = activeCrop?.cropName || t('data_not_available') || 'Data not available';
+    const primaryCrop = activeCrop?.cropName ? translateCropName(activeCrop.cropName, lang) : (t('data_not_available') || 'Data not available');
     const farmSize = formatFarmSize(dtData?.profile?.farmSize, t('acres') || 'acres');
-    const location = dtData?.profile?.farmLocation || t('data_not_available');
+    const location = dtData?.profile?.farmLocation ? translatePlaceName(dtData.profile.farmLocation, lang) : t('data_not_available');
     const twin = dtData?.twin || {};
     const sensorData = isLegacySeededTwin(twin) ? {} : twin;
     const weather = dtData?.weather || null;
@@ -150,7 +151,7 @@ export default function DigitalTwin() {
 
             {dtData?.crops?.length > 1 && <label style={{ display: 'block', marginBottom: 20, color: 'var(--color-green-deep)', fontWeight: 700 }}>
                 {t('my_crops')}: <select value={dtData.cropId || ''} onChange={(event) => setSearchParams({ cropId: event.target.value })} style={{ marginLeft: 8, maxWidth: '100%', padding: '9px 12px', borderRadius: 10, border: '1px solid #cbd9ce', background: '#fff', color: 'var(--color-green-deep)' }}>
-                    {dtData.crops.map((crop) => <option key={crop.id} value={crop.id}>{crop.cropName}{crop.variety ? ` — ${crop.variety}` : ''}</option>)}
+                    {dtData.crops.map((crop) => <option key={crop.id} value={crop.id}>{translateCropName(crop.cropName, lang)}{crop.variety ? ` — ${translateCropName(crop.variety, lang)}` : ''}</option>)}
                 </select>
             </label>}
             {!dtData?.crops?.length && <div style={{ padding: 18, marginBottom: 20, borderRadius: 14, background: '#fff', border: '1px solid var(--color-green-very-light)', color: 'var(--color-green-dark)' }}>{t('crop_empty_desc')} <Link to="/my-crops?action=add" style={{ color: 'var(--color-green-deep)', fontWeight: 800 }}>{t('add_crop')}</Link></div>}
@@ -204,7 +205,7 @@ export default function DigitalTwin() {
                     <div style={{ textAlign: 'right' }}>
                         <div style={{ fontSize: '0.75rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('digital_twin_status')}</div>
                             <div style={{ fontSize: '1rem', color: 'var(--color-green-primary)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '6px', justifyContent: 'flex-end' }}>
-                            {twin.twinStatus || t('data_not_available')}
+                            {twin.twinStatus ? (t(`status_${twin.twinStatus.toLowerCase()}`) || twin.twinStatus) : t('data_not_available')}
                         </div>
                     </div>
                 </div>
@@ -323,9 +324,9 @@ export default function DigitalTwin() {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 18 }}>
                     {[
-                        [t('sowing_date'), activeCrop?.sowingDate ? new Date(activeCrop.sowingDate).toLocaleDateString() : t('data_not_available')],
+                        [t('sowing_date'), activeCrop?.sowingDate ? new Date(activeCrop.sowingDate).toLocaleDateString(lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN') : t('data_not_available')],
                         [t('growth_stage'), activeCrop ? t(`stage_${activeCrop.status.toLowerCase()}`) || activeCrop.status : t('data_not_available')],
-                        [t('expected_harvest_date'), activeCrop?.expectedHarvestDate ? new Date(activeCrop.expectedHarvestDate).toLocaleDateString() : t('data_not_available')]
+                        [t('expected_harvest_date'), activeCrop?.expectedHarvestDate ? new Date(activeCrop.expectedHarvestDate).toLocaleDateString(lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN') : t('data_not_available')]
                     ].map(([label, value]) => <div key={label} style={{ background: 'var(--color-bg-lightest)', borderRadius: 14, padding: 16 }}><div style={{ color: 'var(--color-green-medium)', fontSize: '.8rem', fontWeight: 700, marginBottom: 6 }}>{label}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 800 }}>{value}</div></div>)}
                 </div>
             </div>

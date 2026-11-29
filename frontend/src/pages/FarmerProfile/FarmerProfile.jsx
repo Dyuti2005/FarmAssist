@@ -5,6 +5,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { formatFarmSize } from '../../utils/farmSize.js';
 import { cropProfileDefaults, farmerProfileDefaults } from '../../constants/farmerProfileDefaults.js';
+import { translateCropName, translatePersonName, translatePlaceName } from '../../utils/textTranslator.js';
 
 const formatDate = (value, lang) => {
     if (!value) return '';
@@ -80,7 +81,7 @@ export default function FarmerProfile() {
     const crop = farmerData.crop;
     const cropDetails = [
         { label: t('cp_batch') || 'Crop ID', value: crop.id, icon: Sprout },
-        { label: t('cp_variety') || 'Variety', value: crop.variety, icon: Leaf },
+        { label: t('cp_variety') || 'Variety', value: translateCropName(crop.variety, lang), icon: Leaf },
         { label: t('cultivation_area') || 'Cultivation area', value: formatFarmSize(crop.cultivationArea, t('acres') || 'acres'), icon: Ruler },
         { label: t('soil_type') || 'Soil type', value: t(`soil_${crop.soilType}`) || crop.soilType, icon: Tractor },
         { label: t('irrigation_method') || 'Irrigation method', value: t(`irrigation_${crop.irrigationMethod}`) || crop.irrigationMethod, icon: Droplets },
@@ -303,7 +304,7 @@ export default function FarmerProfile() {
                         <div className="farmer-profile-avatar">
                             <User size={44} color="var(--color-green-primary)" />
                         </div>
-                        <h2>{farmerData.name}</h2>
+                        <h2>{translatePersonName(farmerData.name, lang)}</h2>
                         <div className="farmer-profile-joined">{farmerData.joinDate}</div>
 
                         <div className="farmer-profile-verified">
@@ -367,7 +368,7 @@ export default function FarmerProfile() {
                             <div className="farmer-profile-detail-icon"><Leaf size={21} /></div>
                             <div>
                                 <div className="farmer-profile-detail-label">{t('primary_crop') || 'Primary Crop'}</div>
-                                <div className="farmer-profile-detail-value">{farmerData.primaryCrop}</div>
+                                <div className="farmer-profile-detail-value">{translateCropName(farmerData.primaryCrop, lang)}</div>
                             </div>
                         </div>
 
@@ -375,7 +376,7 @@ export default function FarmerProfile() {
                             <div className="farmer-profile-detail-icon"><MapPin size={21} /></div>
                             <div>
                                 <div className="farmer-profile-detail-label">{t('pr_primary_loc') || 'Farm Location'}</div>
-                                <div className="farmer-profile-detail-value">{farmerData.location}</div>
+                                <div className="farmer-profile-detail-value">{translatePlaceName(farmerData.location, lang)}</div>
                             </div>
                         </div>
 
@@ -386,7 +387,7 @@ export default function FarmerProfile() {
                     <div className="farmer-profile-crop-heading">
                         <div className="farmer-profile-detail-icon"><Sprout size={21} /></div>
                         <div>
-                            <h3>{crop.cropName} · {crop.variety}</h3>
+                            <h3>{translateCropName(crop.cropName, lang)} · {translateCropName(crop.variety, lang)}</h3>
                             <p>{t('cp_overview') || 'Crop Overview'}</p>
                         </div>
                     </div>

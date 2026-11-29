@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import { VoiceEnabledInput } from '../../components/common/VoiceMicButton';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 
 export default function Onboarding() {
@@ -8,6 +9,7 @@ export default function Onboarding() {
     const [step, setStep] = useState(1);
     const navigate = useNavigate();
 
+    const [farmerName, setFarmerName] = useState("");
     const [profileData, setProfileData] = useState({
         farmLocation: "",
         farmSize: "",
@@ -24,6 +26,26 @@ export default function Onboarding() {
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
+
+    useEffect(() => {
+        const token = localStorage.getItem('fc_token');
+        if (!token) return;
+        fetch(`${API_BASE_URL}/api/farmers/me`, {
+            headers: { Authorization: `Bearer ${token}` }
+        })
+            .then((res) => res.ok ? res.json() : null)
+            .then((profile) => {
+                if (!profile) return;
+                if (profile.user?.name) setFarmerName(profile.user.name);
+                setProfileData((prev) => ({
+                    farmLocation: prev.farmLocation || profile.farmLocation || '',
+                    farmSize: prev.farmSize || profile.farmSize || '',
+                    soilType: prev.soilType || profile.soilType || '',
+                    irrigationType: prev.irrigationType || profile.irrigationType || ''
+                }));
+            })
+            .catch(() => {});
+    }, []);
 
     const handleNext = async () => {
         if (step < 4) {
@@ -122,7 +144,7 @@ export default function Onboarding() {
                         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 1fr) minmax(250px, 1fr)', gap: '32px' }}>
                             <div>
                                 <label style={labelStyle}>{t('ob_farmer_name') || "Farmer Name"}</label>
-                                <input style={{ ...inputStyle, backgroundColor: '#F8FAF8', color: 'var(--color-green-medium)' }} value={t('farmer') || 'Farmer'} readOnly />
+                                <input style={{ ...inputStyle, backgroundColor: '#F8FAF8', color: 'var(--color-green-medium)' }} value={farmerName || t('farmer') || 'Farmer'} readOnly />
                             </div>
                             <div>
                                 <label style={labelStyle}>{t('ob_language') || "Preferred Language"}</label>
@@ -139,7 +161,12 @@ export default function Onboarding() {
                         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 1fr) minmax(250px, 1fr)', gap: '32px' }}>
                             <div>
                                 <label style={labelStyle}>{t('ob_location') || "Farm Location"}</label>
-                                <input style={inputStyle} value={profileData.farmLocation} onChange={(e) => setProfileData({ ...profileData, farmLocation: e.target.value })} />
+                                <VoiceEnabledInput
+                                    fieldType="location"
+                                    style={inputStyle}
+                                    value={profileData.farmLocation}
+                                    onChangeValue={(val) => setProfileData({ ...profileData, farmLocation: val })}
+                                />
                             </div>
                             <div>
                                 <label style={labelStyle}>{t('ob_farm_size') || "Farm Size"}</label>
@@ -170,11 +197,21 @@ export default function Onboarding() {
                         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 1fr) minmax(250px, 1fr)', gap: '32px' }}>
                             <div>
                                 <label style={labelStyle}>{t('ob_primary_crop') || "Primary Crop"}</label>
-                                <input style={inputStyle} value={cropData.cropName} onChange={(e) => setCropData({ ...cropData, cropName: e.target.value })} />
+                                <VoiceEnabledInput
+                                    fieldType="crop"
+                                    style={inputStyle}
+                                    value={cropData.cropName}
+                                    onChangeValue={(val) => setCropData({ ...cropData, cropName: val })}
+                                />
                             </div>
                             <div>
                                 <label style={labelStyle}>{t('ob_crop_variety') || "Crop Variety"}</label>
-                                <input style={inputStyle} value={cropData.variety} onChange={(e) => setCropData({ ...cropData, variety: e.target.value })} />
+                                <VoiceEnabledInput
+                                    fieldType="text"
+                                    style={inputStyle}
+                                    value={cropData.variety}
+                                    onChangeValue={(val) => setCropData({ ...cropData, variety: val })}
+                                />
                             </div>
                             <div>
                                 <label style={labelStyle}>{t('ob_sowing_date') || "Sowing Date"}</label>
@@ -250,7 +287,7 @@ export default function Onboarding() {
                                 transition: 'all 0.2s'
                             }}
                         >
-                            {isSubmitting ? t('save_failed') : (step < 4 ? (t('ob_continue') || "Continue") : (t('ob_finish') || "Finish"))}
+                            {isSubmitting ? (t('loading_dashboard') || 'Saving...') : (step < 4 ? (t('ob_continue') || "Continue") : (t('ob_finish') || "Finish"))}
                         </button>
                     </div>
                     {errorMsg && <div style={{ color: 'red', marginTop: '16px', textAlign: 'right' }}>{errorMsg}</div>}

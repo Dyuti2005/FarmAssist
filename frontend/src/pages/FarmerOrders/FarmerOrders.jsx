@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Package, Clock, ArrowRight, Expand, X } from 'lucide-react';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { useLanguage } from '../../context/LanguageContext';
+import { getDateLocale, translateStatus, translateUnit } from '../../utils/i18nHelpers';
+import { translateCropName, translatePersonName, translatePlaceName } from '../../utils/textTranslator.js';
 
 const sampleOrders = [
     { id: 'FC-ORD-1024', buyerName: 'Ravi Kumar', buyerPhone: '+91 90000 01024', deliveryAddress: '14, 1st Main Road, Jayanagar, Bengaluru, Karnataka 560011', crop: 'Wheat', quantity: 250, pricePerKg: 32, total: 8000, status: 'PENDING', statusKey: 'status_pending', date: '2026-11-22', deliveryStatusKey: 'delivery_status_scheduled', deliveryDate: '2026-11-30' },
@@ -177,7 +179,7 @@ export default function FarmerOrders() {
         }
     };
 
-    const dateLocale = lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN';
+    const dateLocale = getDateLocale(lang);
     const sampleOrder = orderDetails && sampleOrders.find((order) => order.id === orderDetails.id);
     const detailItems = orderDetails
         ? (orderDetails.items?.length
@@ -251,24 +253,24 @@ export default function FarmerOrders() {
                                 <div onClick={() => setExpandedOrder(isExpanded ? null : order.id)} style={{ padding: '24px', display: 'grid', gridTemplateColumns: 'minmax(250px, 1fr) auto auto', gap: '24px', alignItems: 'center', cursor: 'pointer', backgroundColor: isExpanded ? 'var(--color-bg-lightest)' : 'white' }}>
                                     <div>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
-                                            <div style={{ fontWeight: 800, color: 'var(--color-green-primary)' }}>ID: {order.id.slice(0, 8).toUpperCase()}</div>
+                                            <div style={{ fontWeight: 800, color: 'var(--color-green-primary)' }}>{t('id_label') || 'ID'}: {order.id.slice(0, 8).toUpperCase()}</div>
                                             <div style={{ backgroundColor: sStyle.bg, color: sStyle.color, padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase' }}>
-                                                {order.status}
+                                                {translateStatus(order.status, t)}
                                             </div>
                                         </div>
                                         <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-green-deep)' }}>
-                                            {t('requested_by')}: {order.buyerName}
+                                            {t('requested_by')}: {translatePersonName(order.buyerName, lang)}
                                         </div>
                                     </div>
                                     <div style={{ textAlign: 'right' }}>
                                         <div style={{ color: 'var(--color-green-medium)', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', justifyContent: 'flex-end' }}>
-                                            <Clock size={12} /> {new Date(order.date).toLocaleDateString()}
+                                            <Clock size={12} /> {new Date(order.date).toLocaleDateString(dateLocale)}
                                         </div>
                                         <div style={{ color: 'var(--color-green-deep)', fontWeight: 900, fontSize: '1.2rem', marginTop: '4px' }}>
                                             ₹{order.totalValueForFarmer}
                                         </div>
                                         <div style={{ marginTop: '8px', fontSize: '0.8rem', fontWeight: 700, display: 'inline-block', padding: '4px 8px', borderRadius: '8px', backgroundColor: order.blockchainStatus === 'VERIFIED' ? '#E6F4E1' : '#F5F5F5', color: order.blockchainStatus === 'VERIFIED' ? '#168A4A' : '#616161' }}>
-                                            Blockchain: {order.blockchainStatus === 'VERIFIED' ? t('status_completed') : t('status_pending')}
+                                            {t('blockchain_label') || 'Blockchain'}: {order.blockchainStatus === 'VERIFIED' ? t('status_completed') : t('status_pending')}
                                         </div>
                                     </div>
                                     <div style={{ color: 'var(--color-green-medium)', display: 'flex', alignItems: 'center' }}>
@@ -282,8 +284,8 @@ export default function FarmerOrders() {
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                                             {order.items.map((it, idx) => (
                                                 <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', backgroundColor: 'var(--color-bg-lightest)', padding: '16px', borderRadius: '12px' }}>
-                                                    <span style={{ fontWeight: 800, color: 'var(--color-green-deep)' }}>{it.productName}</span>
-                                                    <span style={{ fontWeight: 900, color: 'var(--color-green-primary)' }}>{it.quantity} {it.unit}</span>
+                                                    <span style={{ fontWeight: 800, color: 'var(--color-green-deep)' }}>{translateCropName(it.productName, lang)}</span>
+                                                    <span style={{ fontWeight: 900, color: 'var(--color-green-primary)' }}>{it.quantity} {translateUnit(it.unit, t)}</span>
                                                 </div>
                                             ))}
                                         </div>
@@ -333,20 +335,20 @@ export default function FarmerOrders() {
                                 </div>
                                 <div className="farmer-sample-order-buyer">
                                     <span>{t('requested_by')}</span>
-                                    <strong>{order.buyerName}</strong>
+                                    <strong>{translatePersonName(order.buyerName, lang)}</strong>
                                 </div>
                                 <div className="farmer-sample-order-details">
                                     <div>
                                         <span>{t('crop')}</span>
-                                        <strong>{order.crop}</strong>
+                                        <strong>{translateCropName(order.crop, lang)}</strong>
                                     </div>
                                     <div>
                                         <span>{t('quantity')}</span>
-                                        <strong>{order.quantity.toLocaleString(dateLocale)} kg</strong>
+                                        <strong>{order.quantity.toLocaleString(dateLocale)} {translateUnit('kg', t)}</strong>
                                     </div>
                                     <div>
                                         <span>{t('price_per_kg')}</span>
-                                        <strong>₹{order.pricePerKg.toLocaleString(dateLocale)}/kg</strong>
+                                        <strong>₹{order.pricePerKg.toLocaleString(dateLocale)}/{translateUnit('kg', t)}</strong>
                                     </div>
                                     <div>
                                         <span>{t('total')}</span>
@@ -404,13 +406,13 @@ export default function FarmerOrders() {
                                 <div className="farmer-order-details-grid">
                                     <div><span>{t('order_id')}</span><strong>{orderDetails.id || selectedOrder?.id}</strong></div>
                                     <div><span>{t('order_status')}</span><strong>{t(orderDetails.statusKey || (displayedStatus === 'COMPLETED' ? 'status_completed_order' : `status_${displayedStatus.toLowerCase()}`)) || displayedStatus}</strong></div>
-                                    <div><span>{t('requested_by')}</span><strong>{orderDetails.buyerName || selectedOrder?.buyerName || sampleOrder?.buyerName}</strong></div>
+                                    <div><span>{t('requested_by')}</span><strong>{translatePersonName(orderDetails.buyerName || selectedOrder?.buyerName || sampleOrder?.buyerName, lang)}</strong></div>
                                     <div><span>{t('buyer_phone')}</span><strong>{orderDetails.buyerPhone && orderDetails.buyerPhone !== 'Hidden' ? orderDetails.buyerPhone : sampleOrder?.buyerPhone || '+91 90000 01024'}</strong></div>
                                     <div><span>{t('order_date')}</span><strong>{new Date(`${String(displayedOrderDate).slice(0, 10)}T12:00:00`).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' })}</strong></div>
                                     <div><span>{t('total')}</span><strong>₹{Number(displayedTotal).toLocaleString(dateLocale)}</strong></div>
                                     <div><span>{t('delivery_details')}</span><strong>{t(displayedDeliveryStatusKey)}</strong></div>
                                     <div><span>{t('delivery_date')}</span><strong>{new Date(`${String(displayedDeliveryDate).slice(0, 10)}T12:00:00`).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' })}</strong></div>
-                                    <div className="farmer-order-details-address"><span>{t('delivery_address')}</span><strong>{orderDetails.deliveryAddress || sampleOrder?.deliveryAddress || '12, Market Road, Bengaluru, Karnataka 560001'}</strong></div>
+                                    <div className="farmer-order-details-address"><span>{t('delivery_address')}</span><strong>{translatePlaceName(orderDetails.deliveryAddress || sampleOrder?.deliveryAddress || '12, Market Road, Bengaluru, Karnataka 560001', lang)}</strong></div>
                                 </div>
                                 <div className="farmer-order-detail-items">
                                     <h3>{t('items_requested')}</h3>
@@ -422,11 +424,11 @@ export default function FarmerOrders() {
                                         return (
                                         <div className="farmer-order-detail-item" key={item.itemId || index}>
                                             <div>
-                                                <strong>{item.productName || fallbackItem?.crop || 'Fresh produce'}</strong>
-                                                <span>{quantity} {item.unit || 'kg'}</span>
+                                                <strong>{item.productName ? translateCropName(item.productName, lang) : (fallbackItem?.crop ? translateCropName(fallbackItem.crop, lang) : null) || t('fresh_produce') || 'Fresh produce'}</strong>
+                                                <span>{quantity} {translateUnit(item.unit || 'kg', t)}</span>
                                             </div>
                                             <div>
-                                                <span>{(item.unit || 'kg') === 'kg' ? t('price_per_kg') : `${t('price_per_selected_unit')} / ${item.unit}`}</span>
+                                                <span>{(item.unit || 'kg') === 'kg' ? t('price_per_kg') : `${t('price_per_selected_unit')} / ${translateUnit(item.unit, t)}`}</span>
                                                 <strong>₹{price.toLocaleString(dateLocale)}</strong>
                                             </div>
                                             <div>

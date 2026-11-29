@@ -5,6 +5,8 @@ import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { getProductImage } from '../../utils/imageMapper';
 import { buyerDashboardSampleWatchlist } from '../../constants/buyerDashboardSamples.js';
+import { getDateLocale, translateUnit } from '../../utils/i18nHelpers';
+import { translateCropName, translatePersonName, translatePlaceName } from '../../utils/textTranslator.js';
 
 export default function BuyerWatchlist() {
     const { t, lang } = useLanguage();
@@ -71,25 +73,27 @@ export default function BuyerWatchlist() {
                     {items.map((entry) => {
                         const { productId, product, isSample } = entry;
                         const productUrl = isSample ? '/marketplace' : `/buyer/marketplace/${product.id}`;
+                        const dateLocale = getDateLocale(lang);
+                        const unitLabel = translateUnit(product.unit, t);
                         const availability = Number(product.quantity) > 0
-                            ? `${Number(product.quantity).toLocaleString(lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN')} ${product.unit} · ${t('available') || 'Available'}`
-                            : `${Number(product.quantity || 0).toLocaleString()} ${product.unit} · ${t('out_of_stock') || 'Out of stock'}`;
-                        const location = product.farmer?.farmerProfile?.farmLocation || t('data_not_available');
-                        const farmerName = product.farmer?.name || t('data_not_available');
+                            ? `${Number(product.quantity).toLocaleString(dateLocale)} ${unitLabel} · ${t('available') || 'Available'}`
+                            : `${Number(product.quantity || 0).toLocaleString(dateLocale)} ${unitLabel} · ${t('out_of_stock') || 'Out of stock'}`;
+                        const location = product.farmer?.farmerProfile?.farmLocation ? translatePlaceName(product.farmer.farmerProfile.farmLocation, lang) : t('data_not_available');
+                        const farmerName = product.farmer?.name ? translatePersonName(product.farmer.name, lang) : t('data_not_available');
                         return (
                             <article key={productId} style={{ overflow: 'hidden', background: '#fff', border: '1px solid var(--color-green-very-light)', borderRadius: 16, boxShadow: '0 4px 14px rgba(0, 90, 50, .04)' }}>
                                 <Link to={productUrl} style={{ color: 'inherit', textDecoration: 'none' }}>
-                                    <img src={getProductImage(product.productName)} alt={product.productName} style={{ width: '100%', height: 170, objectFit: 'cover' }} />
+                                    <img src={getProductImage(product.productName)} alt={translateCropName(product.productName, lang)} style={{ width: '100%', height: 170, objectFit: 'cover' }} />
                                 </Link>
                                 <div style={{ padding: 18 }}>
-                                    <h2 style={{ margin: '0 0 8px', color: 'var(--color-green-deep)', fontSize: '1.15rem' }}>{product.productName}{product.crop?.variety ? ` · ${product.crop.variety}` : ''}</h2>
-                                    <div style={{ color: 'var(--color-green-primary)', fontWeight: 850, marginBottom: 12 }}>₹{Number(product.price).toLocaleString(lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN')} / {product.unit}</div>
+                                    <h2 style={{ margin: '0 0 8px', color: 'var(--color-green-deep)', fontSize: '1.15rem' }}>{translateCropName(product.productName, lang)}{product.crop?.variety ? ` · ${translateCropName(product.crop.variety, lang)}` : ''}</h2>
+                                    <div style={{ color: 'var(--color-green-primary)', fontWeight: 850, marginBottom: 12 }}>₹{Number(product.price).toLocaleString(dateLocale)} / {unitLabel}</div>
                                     <div style={{ display: 'grid', gap: 9, color: 'var(--color-green-dark)', fontSize: '.9rem' }}>
                                         <span><Package size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />{availability}</span>
                                         <span><User size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />{farmerName}</span>
                                         <span><MapPin size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />{location}</span>
                                     </div>
-                                    {isSample && <span style={{ display: 'inline-block', marginTop: 12, color: 'var(--color-green-dark)', background: 'var(--color-green-very-light)', padding: '4px 8px', borderRadius: 8, fontSize: '.7rem', fontWeight: 750 }}>Sample</span>}
+                                    {isSample && <span style={{ display: 'inline-block', marginTop: 12, color: 'var(--color-green-dark)', background: 'var(--color-green-very-light)', padding: '4px 8px', borderRadius: 8, fontSize: '.7rem', fontWeight: 750 }}>{t('sample_listing') || 'Sample'}</span>}
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
                                         <Link to={productUrl} style={{ color: 'var(--color-green-deep)', fontWeight: 800 }}>{isSample ? t('explore_marketplace') || 'Browse Marketplace' : t('view_details') || 'View Details'}</Link>
                                         <button type="button" title={t('remove_watchlist') || 'Remove from watchlist'} onClick={() => removeItem(productId)} style={{ border: 0, borderRadius: 9, padding: 9, background: '#FFEBEE', color: '#A32222', cursor: 'pointer' }}><Trash2 size={17} /></button>

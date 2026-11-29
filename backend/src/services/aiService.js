@@ -1,75 +1,235 @@
 const { GoogleGenAI } = require('@google/genai');
 
-const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY
-});
+const DEFAULT_PRIMARY_MODEL = 'gemini-3.6-flash';
+const FALLBACK_MODELS = [
+    'gemini-3-flash-preview',
+    'gemini-3.8-flash',
+    'gemini-3.1-flash-lite',
+    'gemini-3.7-flash'
+];
+const LEGACY_ERROR_REPLIES = new Set([
+    'I am currently disconnected from my neural network. Please check API configurations.',
+    'I encountered an internal error reaching the farm assistant network.'
+]);
+const COOLDOWN_MS = 30 * 1000;
 
-async function askTwinAI(farmerMessage, contextData, previousMessages = []) {
-    if (!process.env.GEMINI_API_KEY) {
-        throw new Error("Missing GEMINI_API_KEY in backend environment.");
+let cachedClient = null;
+let cachedKey = null;
+let lastWorkingModel = null;
+const unavailableModels = new Set();
+const modelCooldowns = new Map();
+
+function getClient() {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey) {
+        const err = new Error('GEMINI_API_KEY is not configured in the backend environment.');
+        err.statusCode = 503;
+        throw err;
     }
-
-    let historyBlock = "";
-    if (previousMessages && previousMessages.length > 0) {
-        historyBlock = "\nPAST CONVERSATION HISTORY:\n" + previousMessages.map(m => `${m.sender}: ${m.content}`).join("\n");
+    if (!cachedClient || cachedKey !== apiKey) {
+        cachedClient = new GoogleGenAI({ apiKey });
+        cachedKey = apiKey;
     }
-
-    const systemPrompt = `
-You are the FarmChain AI Assistant, an expert agricultural advisor talking directly to a farmer. 
-Your goal is to answer the farmer's questions effectively, simply, and strictly based on the provided context.
-
-YOUR CONTEXT DATA (REAL FARMER DATA):
-- Location: ${contextData.location || "Unknown"}
-- Farm Size: ${contextData.farmSize || "Unknown"}
-- Primary Crop: ${contextData.cropName || "Unknown"}
-- Farmer crop records (actual saved data): ${JSON.stringify(contextData.crops || [])}
-- Crop soil type: ${contextData.farmSoilType || "Not available"}
-- Irrigation method: ${contextData.irrigationMethod || "Not available"}
-- Cultivation area (acres): ${contextData.cultivationArea ?? "Not available"}
-- Crop growth stage: ${contextData.growthStage || "Not available"}
-- Current Weather: ${contextData.weather?.current?.description || "Not available"}
-- Current Temp: ${contextData.weather?.current?.temperature || "Not available"}
-- Soil pH: ${contextData.soilPh !== null ? contextData.soilPh : "Not available"}
-- NPK Balance: ${contextData.soilN !== null ? `${contextData.soilN}:${contextData.soilP}:${contextData.soilK}` : "Not available"}
-- Active Digital Twin Insights: ${contextData.insights?.map(i => i.message).join(' | ') || "None"}
-
-CRITICAL LANGUAGE INSTRUCTION:
-The user has selected the following language for this conversation: "${contextData.language || 'en'}".
-- If "en" (or missing), respond entirely in English.
-- If "kn", respond entirely in natural Kannada script (ಕನ್ನಡ). DO NOT use English characters (transliteration).
-- If "hi", respond entirely in natural Hindi/Devanagari script (हिन्दी). DO NOT use English characters (transliteration).
-DO NOT use English if "kn" or "hi" is requested. Translate your entire final response natively to the requested language EXCEPT for numerical measurements, crop data, and scientific sensor names which must remain accurate.
-${historyBlock}
-
-RULES:
-1. Answer in simple, farmer-friendly language. Focus on practical advice.
-2. NEVER invent missing measurements, sensor data, or farm information. 
-3. If the context says a value is "Not available", clearly state you don't have that data if asked.
-4. Distinguish between hard data (e.g. "Your pH is 6.5") and algorithmic recommendations.
-5. Avoid claiming absolute certainty when data is insufficient.
-6. Do not fabricate weather if the context says "Not available". Use ONLY the context data.
-7. Be encouraging but highly specific to the context provided.
-    `;
-
-    try {
-        const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: [
-                {
-                    role: 'user', parts: [
-                        { text: "SYSTEM PROMPT INSTRUCTION:\n" + systemPrompt + "\n\nFARMER'S QUESTION:\n" + farmerMessage }
-                    ]
-                }
-            ]
-        });
-
-        // The @google/genai SDK response payload structure for gemini-2.5-flash
-        const replyText = response.text || (response.candidates?.[0]?.content?.parts?.[0]?.text) || "I am sorry, but I am unable to generate a response at this time.";
-        return replyText;
-    } catch (error) {
-        console.error("Gemini API Error:", error);
-        throw new Error("AI provider encountered an error generating the response.");
-    }
+    return cachedClient;
 }
 
-module.exports = { askTwinAI };
+function getCandidateModels() {
+    const configured = (process.env.GEMINI_MODEL || DEFAULT_PRIMARY_MODEL).trim();
+    const now = Date.now();
+    const ordered = [lastWorkingModel, configured, ...FALLBACK_MODELS].filter(Boolean);
+    const unique = [...new Set(ordered)].filter((model) => !unavailableModels.has(model));
+
+    const ready = unique.filter((model) => (modelCooldowns.get(model) || 0) <= now);
+    return ready.length > 0 ? ready : unique;
+}
+
+function getLanguageInstruction(language) {
+    const lang = ['en', 'kn', 'hi'].includes(language) ? language : 'en';
+    return `LANGUAGE: "${lang}".
+- "en": reply only in English.
+- "kn": reply only in natural Kannada script (ಕನ್ನಡ), no English transliteration (except units like kg, pH, NPK, ₹).
+- "hi": reply only in natural Hindi Devanagari script (हिन्दी), no English transliteration (except units like kg, pH, NPK, ₹).`;
+}
+
+function buildContents(previousMessages = [], currentMessage) {
+    const contents = [];
+
+    for (const msg of previousMessages) {
+        const text = typeof msg?.content === 'string' ? msg.content.trim() : '';
+        if (!text || LEGACY_ERROR_REPLIES.has(text)) continue;
+
+        const role = msg.sender === 'ASSISTANT' ? 'model' : 'user';
+        const prev = contents[contents.length - 1];
+        if (prev && prev.role === role) {
+            prev.parts.push({ text });
+        } else {
+            contents.push({ role, parts: [{ text }] });
+        }
+    }
+
+    while (contents.length > 0 && contents[0].role !== 'user') {
+        contents.shift();
+    }
+
+    const last = contents[contents.length - 1];
+    if (last && last.role === 'user') {
+        last.parts.push({ text: currentMessage });
+    } else {
+        contents.push({ role: 'user', parts: [{ text: currentMessage }] });
+    }
+
+    return contents;
+}
+
+function isRetryableModelError(error) {
+    const status = error?.status || error?.statusCode;
+    if ([404, 429, 500, 502, 503, 504].includes(status)) return true;
+    const msg = String(error?.message || '').toLowerCase();
+    return msg.includes('high demand') || msg.includes('unavailable') || msg.includes('not found') || msg.includes('deadline') || msg.includes('aborted') || msg.includes('quota');
+}
+
+async function generateWithConfig(ai, model, contents, systemInstruction, useZeroThinking = true) {
+    return ai.models.generateContent({
+        model,
+        contents,
+        config: {
+            systemInstruction,
+            maxOutputTokens: 360,
+            temperature: 0.4,
+            ...(useZeroThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+            httpOptions: {
+                timeout: 10000,
+                retryOptions: { attempts: 1 }
+            }
+        }
+    });
+}
+
+async function callGemini({ systemInstruction, previousMessages = [], currentMessage }) {
+    const ai = getClient();
+    const contents = buildContents(previousMessages, currentMessage);
+    let models = getCandidateModels();
+
+    if (models.length === 0) {
+        unavailableModels.clear();
+        modelCooldowns.clear();
+        models = getCandidateModels();
+    }
+
+    let lastError = null;
+    for (const model of models) {
+        try {
+            let response;
+            try {
+                response = await generateWithConfig(ai, model, contents, systemInstruction, true);
+            } catch (err) {
+                const msg = String(err?.message || '').toLowerCase();
+                if ((err?.status === 400 || err?.statusCode === 400) && (msg.includes('thinking') || msg.includes('invalid argument'))) {
+                    response = await generateWithConfig(ai, model, contents, systemInstruction, false);
+                } else {
+                    throw err;
+                }
+            }
+
+            const replyText = (response?.text || response?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+            if (!replyText) {
+                throw new Error(`Empty response received from model ${model}.`);
+            }
+            lastWorkingModel = model;
+            modelCooldowns.delete(model);
+            return { text: replyText, model };
+        } catch (error) {
+            lastError = error;
+            const status = error?.status || error?.statusCode || 'UNKNOWN';
+            if (status === 404) {
+                unavailableModels.add(model);
+            } else if ([429, 503, 504].includes(status) || String(error?.message || '').toLowerCase().includes('aborted')) {
+                modelCooldowns.set(model, Date.now() + COOLDOWN_MS);
+            }
+            if (lastWorkingModel === model) {
+                lastWorkingModel = null;
+            }
+            console.warn(`[AI] Model "${model}" failed (status ${status}). Trying next candidate if available.`);
+            if (!isRetryableModelError(error)) {
+                break;
+            }
+        }
+    }
+
+    const finalStatus = lastError?.status || lastError?.statusCode;
+    const err = new Error(
+        finalStatus === 401 || finalStatus === 403
+            ? 'Gemini API authentication failed. Check GEMINI_API_KEY configuration.'
+            : 'AI assistant service is temporarily unavailable. Please try again.'
+    );
+    err.statusCode = finalStatus === 401 || finalStatus === 403 ? 502 : 503;
+    throw err;
+}
+
+async function askTwinAI(farmerMessage, contextData, previousMessages = []) {
+    const systemInstruction = `You are FarmChain AI Assistant, an agricultural advisor talking directly to a farmer.
+Help with crops, cultivation, soil, fertilizers, irrigation, pests, diseases, weather, Digital Twin, and Crop Passports.
+
+FARMER DATA:
+${JSON.stringify({
+        farmer: contextData.farmerName || 'Farmer',
+        location: contextData.location || null,
+        farmSize: contextData.farmSize || null,
+        crops: contextData.crops || [],
+        digitalTwins: contextData.digitalTwins || [],
+        cropPassports: contextData.cropPassports || [],
+        weather: contextData.weather || null,
+        insights: (contextData.insights || []).map((i) => i.message)
+    })}
+
+${getLanguageInstruction(contextData.language)}
+
+RULES:
+1. Keep every reply short, clear, and direct: strictly 3 to 6 sentences (no long essays, no section headers, no horizontal dividers).
+2. Ground advice in the farmer's saved crops, Digital Twin, Crop Passport, and weather data when relevant.
+3. Never invent missing soil test numbers (pH, NPK), sensor readings, weather, or passport hashes; briefly state if data is not recorded yet.
+4. Handle follow-up questions naturally using conversation history.`;
+
+    const result = await callGemini({
+        systemInstruction,
+        previousMessages,
+        currentMessage: farmerMessage
+    });
+    return result.text;
+}
+
+async function askBuyerAI(buyerMessage, contextData, previousMessages = []) {
+    const systemInstruction = `You are FarmChain Buyer AI Assistant, helping a buyer with marketplace produce, prices, quantities, farmer locations, cart, orders, and procurement questions.
+
+BUYER & MARKETPLACE DATA:
+${JSON.stringify({
+        buyer: contextData.buyer || {},
+        availableProducts: contextData.marketplaceProducts || [],
+        cartItems: contextData.cartItems || [],
+        cartTotalINR: contextData.cartTotal ?? 0,
+        orders: contextData.orders || [],
+        watchlist: contextData.watchlist || []
+    })}
+
+${getLanguageInstruction(contextData.language)}
+
+RULES:
+1. Keep every reply short, clear, and direct: strictly 3 to 6 sentences (no long essays, no section headers, no horizontal dividers).
+2. Use ONLY the provided database records for prices (₹), quantities, farmer names/locations, crop/passport details, cart items, and order statuses.
+3. Never fabricate prices, availability, locations, or order details. State clearly if something is missing or empty.
+4. Handle follow-up questions naturally using conversation history.`;
+
+    const result = await callGemini({
+        systemInstruction,
+        previousMessages,
+        currentMessage: buyerMessage
+    });
+    return result.text;
+}
+
+module.exports = {
+    askTwinAI,
+    askBuyerAI,
+    callGemini,
+    LEGACY_ERROR_REPLIES
+};

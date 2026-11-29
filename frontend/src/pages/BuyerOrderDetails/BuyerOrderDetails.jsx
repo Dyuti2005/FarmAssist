@@ -5,6 +5,8 @@ import { getProductImage } from '../../utils/imageMapper';
 import { cleanString } from '../../utils/dataCleaner';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { useLanguage } from '../../context/LanguageContext';
+import { getDateLocale, translateStatus, translateUnit } from '../../utils/i18nHelpers';
+import { translateCropName } from '../../utils/textTranslator.js';
 
 const fulfilledOrderStatuses = new Set(['COMPLETED', 'DELIVERED', 'FULFILLED']);
 
@@ -16,7 +18,8 @@ const isFulfilledOrder = (order) => {
 };
 
 export default function BuyerOrderDetails() {
-    const { t } = useLanguage();
+    const { t, lang } = useLanguage();
+    const dateLocale = getDateLocale(lang);
     const { id } = useParams();
     const location = useLocation();
     const navigate = useNavigate();
@@ -202,7 +205,7 @@ export default function BuyerOrderDetails() {
             amount: Math.round(paymentData.amount * 100),
             currency: "INR",
             name: "FarmChain Assist",
-            description: `Order Payment for ${id}`,
+            description: `${t('order_payment_description') || 'Order Payment'} ${id}`,
             order_id: paymentData.razorpayOrderId,
             handler: async function (response) {
                 paymentHandled = true;
@@ -245,7 +248,7 @@ export default function BuyerOrderDetails() {
                 }
             },
             prefill: {
-                name: "FarmChain Buyer",
+                name: t('farmchain_buyer') || "FarmChain Buyer",
                 email: "buyer@farmchain.com",
                 contact: "9999999999"
             },
@@ -372,12 +375,12 @@ export default function BuyerOrderDetails() {
                     <div>
                         <h1 style={{ color: 'var(--color-green-deep)', fontSize: '2rem', fontWeight: 900, marginBottom: '8px' }}>{t('order_details')}</h1>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--color-green-dark)' }}>
-                            <span style={{ fontWeight: 800 }}>ID: {order.id}</span>
-                            <span style={{ display: 'flex', gap: '4px', alignItems: 'center' }}><Calendar size={16} /> {new Date(order.createdAt).toLocaleString()}</span>
+                            <span style={{ fontWeight: 800 }}>{t('id_label') || 'ID'}: {order.id}</span>
+                            <span style={{ display: 'flex', gap: '4px', alignItems: 'center' }}><Calendar size={16} /> {new Date(order.createdAt).toLocaleString(dateLocale)}</span>
                         </div>
                     </div>
                     <div style={{ backgroundColor: sStyle.bg, color: sStyle.color, padding: '8px 16px', borderRadius: '12px', fontWeight: 800, fontSize: '1rem', textTransform: 'uppercase' }}>
-                        {order.status}
+                        {translateStatus(order.status, t)}
                     </div>
                 </div>
 
@@ -391,13 +394,13 @@ export default function BuyerOrderDetails() {
                                     <img src={getProductImage(cleanString(item.productName))} alt={cleanString(item.productName)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                 </div>
                                 <div>
-                                    <h4 style={{ margin: '0 0 4px 0', color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800 }}>{cleanString(item.productName)}</h4>
-                                    <div style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem' }}>{t('variety')}: {item.variety}</div>
-                                    <div style={{ color: 'var(--color-green-primary)', fontWeight: 700, marginTop: '8px' }}>₹{item.priceAtOrder} / {item.unit}</div>
+                                    <h4 style={{ margin: '0 0 4px 0', color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800 }}>{translateCropName(cleanString(item.productName), lang)}</h4>
+                                    <div style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem' }}>{t('variety')}: {item.variety === 'Standard' ? t('grade_standard') : translateCropName(item.variety, lang)}</div>
+                                    <div style={{ color: 'var(--color-green-primary)', fontWeight: 700, marginTop: '8px' }}>₹{item.priceAtOrder} / {translateUnit(item.unit, t)}</div>
                                 </div>
                             </div>
                             <div style={{ textAlign: 'right' }}>
-                                <div style={{ fontWeight: 800, color: 'var(--color-green-dark)', fontSize: '1.1rem', marginBottom: '8px' }}>{item.quantity} {item.unit}</div>
+                                <div style={{ fontWeight: 800, color: 'var(--color-green-dark)', fontSize: '1.1rem', marginBottom: '8px' }}>{item.quantity} {translateUnit(item.unit, t)}</div>
                                 <div style={{ fontWeight: 900, color: 'var(--color-green-deep)', fontSize: '1.2rem' }}>₹{item.subtotal}</div>
                             </div>
                         </div>
@@ -463,7 +466,7 @@ export default function BuyerOrderDetails() {
                                             />
                                             {payment.qrCodeExpiresAt && (
                                                 <div style={{ marginTop: '12px', color: 'var(--color-green-dark)', fontSize: '0.9rem' }}>
-                                                    {t('qr_expires_at')}: {new Date(payment.qrCodeExpiresAt).toLocaleString()}
+                                                    {t('qr_expires_at')}: {new Date(payment.qrCodeExpiresAt).toLocaleString(dateLocale)}
                                                 </div>
                                             )}
                                             {qrAttemptStatus === 'PENDING' && (

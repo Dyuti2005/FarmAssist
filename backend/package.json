@@ -32,7 +32,7 @@
     "@nomicfoundation/hardhat-toolbox": "^7.0.0",
     "hardhat": "^3.15.0",
     "nodemon": "^3.1.2",
-    "prisma": "^5.0.0"
+    "prisma": "^5.22.0"
   },
   "keywords": [],
   "author": "",

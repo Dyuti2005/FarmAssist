@@ -1,10 +1,15 @@
-import React, { useState } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom';
 import { Mic, Eye, EyeOff, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useLanguage } from '../../context/LanguageContext';
 import VoiceGuidedInput from '../../components/common/VoiceGuidedInput';
-import { normalizeToDigits } from '../../services/voice/speechService';
+import { VoiceFieldButtons, VoiceFieldBanner, useVoiceField } from '../../components/common/VoiceMicButton';
+import {
+    parseSpokenPhoneNumber,
+    validatePersonName,
+    validateLocationText
+} from '../../services/voice/speechService';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 
 // --- INLINE SVGs FOR LOGIN/REGISTER REDESIGN ---
@@ -84,41 +89,99 @@ const BottomWaveDecor = () => (
         </svg>
     </div>
 );
-const InputWrapper = ({ label, field, placeholder, isPassword = false, value, onChange, error }) => {
+const EMPTY_FORM_DATA = { mobile: '', password: '', name: '', location: '' };
+
+const InputWrapper = ({ label, field, inputId, inputName, placeholder, isPassword = false, voiceType = null, requireVoiceConfirm = false, onVoiceConfirmChange = null, value, onChange, onFieldError, error }) => {
     const [isFocused, setIsFocused] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    const voice = useVoiceField({
+        fieldType: voiceType || 'text',
+        value,
+        onApplyValue: (val) => onChange(field, val),
+        onFieldError: (msg) => onFieldError && onFieldError(field, msg),
+        requireConfirmation: requireVoiceConfirm,
+        onConfirmationChange: (pending) => onVoiceConfirmChange && onVoiceConfirmChange(field, pending)
+    });
+
+    useEffect(() => {
+        setShowPassword(false);
+        setIsFocused(false);
+    }, [inputId]);
+
+    const rightControlsPadding = voiceType && isPassword ? 108 : (voiceType ? 76 : (isPassword ? 48 : 14));
 
     return (
         <div style={{ marginBottom: '20px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', color: 'var(--color-green-dark)', fontWeight: 700, fontSize: '0.9rem' }}>
+            <label htmlFor={inputId} style={{ display: 'block', marginBottom: '8px', color: 'var(--color-green-dark)', fontWeight: 700, fontSize: '0.9rem' }}>
                 {label}
             </label>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <input
-                    type={isPassword && !showPassword ? "password" : "text"}
+                    id={inputId}
+                    name={inputName}
+                    type={isPassword && !showPassword ? "password" : (voiceType === 'phone' ? "tel" : "text")}
+                    inputMode={voiceType === 'phone' ? "numeric" : "text"}
+                    autoComplete={isPassword ? "new-password" : "off"}
+                    aria-autocomplete="none"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    data-bwignore="true"
+                    data-form-type="other"
                     placeholder={placeholder}
                     value={value}
-                    onChange={(e) => onChange(field, e.target.value)}
+                    onChange={(e) => {
+                        if (voiceType) voice.clearPendingConfirmation();
+                        onChange(field, e.target.value);
+                    }}
                     onFocus={() => setIsFocused(true)}
                     onBlur={() => setIsFocused(false)}
                     style={{
                         width: '100%',
-                        padding: '14px',
+                        padding: `14px ${rightControlsPadding}px 14px 14px`,
                         borderRadius: '12px',
                         border: `2px solid ${error ? '#D32F2F' : (isFocused ? 'var(--color-green-primary)' : 'var(--color-green-light)')}`,
                         backgroundColor: 'var(--color-white)',
                         fontSize: '1rem',
                         color: 'var(--color-green-deep)',
                         outline: 'none',
-                        transition: 'border-color 0.3s ease'
+                        transition: 'border-color 0.3s ease',
+                        boxSizing: 'border-box'
                     }}
                 />
-                {isPassword && (
-                    <button type="button" onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: '12px', padding: '8px', color: 'var(--color-green-primary)', border: 'none', background: 'transparent', cursor: 'pointer' }}>
-                        {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                    </button>
+                {(voiceType || isPassword) && (
+                    <div style={{ position: 'absolute', right: '10px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        {voiceType && (
+                            <VoiceFieldButtons
+                                isListening={voice.isListening}
+                                value={value}
+                                pendingReview={voice.pendingReview}
+                                fieldType={voiceType}
+                                onToggleListening={voice.toggleListening}
+                                onReadBack={voice.readBack}
+                            />
+                        )}
+                        {isPassword && (
+                            <button type="button" onClick={() => setShowPassword(!showPassword)} style={{ padding: '6px', color: 'var(--color-green-primary)', border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+                                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                            </button>
+                        )}
+                    </div>
                 )}
             </div>
+            {voiceType && (
+                <VoiceFieldBanner
+                    isListening={voice.isListening}
+                    status={voice.status}
+                    liveText={voice.liveText}
+                    error={voice.error}
+                    pendingReview={voice.pendingReview}
+                    needsConfirmation={voice.needsConfirmation}
+                    onConfirm={voice.confirmRecognised}
+                    onRetry={voice.toggleListening}
+                    onApplySuggestedName={voice.applySuggestedName}
+                    onDismiss={voice.dismissFeedback}
+                />
+            )}
             {error && (
                 <div style={{ color: '#D32F2F', fontSize: '0.85rem', marginTop: '6px', fontWeight: 600 }}>{error}</div>
             )}
@@ -130,112 +193,178 @@ export default function Auth({ defaultView = "login" }) {
     const { lang, setLang, t } = useLanguage();
     const [view, setView] = useState(defaultView);
     const navigate = useNavigate();
+    const routeLocation = useLocation();
 
     const [searchParams] = useSearchParams();
-    const role = searchParams.get('role') || 'farmer'; // 'farmer' or 'buyer'
+    const roleParam = (searchParams.get('role') || 'farmer').toLowerCase();
+    const role = roleParam === 'buyer' ? 'buyer' : 'farmer';
 
-    // Form State
-    const [formData, setFormData] = useState({ mobile: '', password: '', name: '', location: '' });
+    // Form State (always initialized completely empty)
+    const [formData, setFormData] = useState(EMPTY_FORM_DATA);
     const [errors, setErrors] = useState({});
+    const [unconfirmedVoice, setUnconfirmedVoice] = useState({});
     const [voiceWizardVisible, setVoiceWizardVisible] = useState(false);
     const [apiNotice, setApiNotice] = useState(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Clear stale form values whenever opening Auth or switching between Farmer/Buyer or routes
+    useEffect(() => {
+        setView(defaultView);
+        setFormData(EMPTY_FORM_DATA);
+        setErrors({});
+        setUnconfirmedVoice({});
+        setApiNotice(null);
+        setVoiceWizardVisible(false);
+    }, [defaultView, role, routeLocation.key]);
+
+    const switchView = (nextView) => {
+        setView(nextView);
+        setFormData(EMPTY_FORM_DATA);
+        setErrors({});
+        setUnconfirmedVoice({});
+        setApiNotice(null);
+        setVoiceWizardVisible(false);
+    };
 
     const handleValidation = () => {
         let newErrors = {};
-        const mobileRegex = /^[6-9]\d{9}$/;
-        if (!formData.mobile) {
+        const phoneCheck = parseSpokenPhoneNumber(formData.mobile);
+        if (!formData.mobile.trim()) {
             newErrors.mobile = t('err_mobile_req');
-        } else if (!mobileRegex.test(formData.mobile)) {
-            newErrors.mobile = t('err_mobile_invalid');
+        } else if (!phoneCheck.isValid) {
+            newErrors.mobile = phoneCheck.reason === 'too_many_digits'
+                ? (t('err_mobile_too_many') || t('err_mobile_invalid'))
+                : phoneCheck.reason === 'invalid_prefix'
+                    ? (t('err_mobile_prefix') || t('err_mobile_invalid'))
+                    : t('err_mobile_invalid');
         }
 
         if (!formData.password) newErrors.password = t('err_pwd_req');
         if (view === 'register') {
-            if (!formData.name) newErrors.name = t('err_name_req');
-            if (!formData.location) newErrors.location = t('err_loc_req');
+            if (!formData.name.trim()) {
+                newErrors.name = t('err_name_req');
+            } else if (!validatePersonName(formData.name).isValid) {
+                newErrors.name = t('err_name_invalid') || t('err_name_req');
+            }
+            if (!formData.location.trim()) {
+                newErrors.location = t('err_loc_req');
+            } else if (!validateLocationText(formData.location).isValid) {
+                newErrors.location = t('err_loc_req');
+            }
         }
         setErrors(newErrors);
-        return Object.keys(newErrors).length === 0;
+        return { isValid: Object.keys(newErrors).length === 0, normalizedPhone: phoneCheck.normalizedPhone };
     };
 
     const handleLogin = async (e) => {
         e.preventDefault();
+        if (isSubmitting) return;
         setApiNotice(null);
-        if (!handleValidation()) return;
+        if (unconfirmedVoice.mobile || unconfirmedVoice.password) {
+            setApiNotice({
+                type: 'warning',
+                messageKey: 'confirm_voice_before_login',
+                message: t('confirm_voice_before_login') || 'Please confirm the recognised mobile number and password before logging in.'
+            });
+            return;
+        }
+        const validation = handleValidation();
+        if (!validation.isValid) return;
 
+        setIsSubmitting(true);
         try {
             const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone: formData.mobile, password: formData.password })
+                body: JSON.stringify({ phone: validation.normalizedPhone, password: formData.password })
             });
             const data = await res.json();
 
             if (res.ok) {
                 const authenticatedRole = data.role?.toLowerCase();
                 if (!data.token || !['buyer', 'farmer'].includes(authenticatedRole)) {
-                    throw new Error('Login response did not include a valid session.');
+                    throw new Error(t('invalid_login_session') || 'Login response did not include a valid session.');
                 }
                 localStorage.setItem('fc_auth', 'true');
                 localStorage.setItem('fc_token', data.token);
                 localStorage.setItem('fc_role', authenticatedRole);
                 navigate(authenticatedRole === 'buyer' ? '/buyer-dashboard' : '/dashboard', { replace: true });
             } else {
-                setApiNotice({ type: 'error', message: data.message || 'Login failed' });
+                setApiNotice({ type: 'error', message: data.message || t('login_failed') || 'Login failed' });
             }
         } catch (err) {
-            setApiNotice({ type: 'error', message: err.message || 'Unable to connect to server' });
+            setApiNotice({ type: 'error', message: err.message || t('server_connect_error') || 'Unable to connect to server' });
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
     const handleRegister = async (e) => {
         e.preventDefault();
+        if (isSubmitting) return;
         setApiNotice(null);
-        if (!handleValidation()) return;
+        const validation = handleValidation();
+        if (!validation.isValid) return;
 
+        setIsSubmitting(true);
         try {
             const res = await fetch(`${API_BASE_URL}/api/auth/register`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    name: formData.name || 'New Buyer',
-                    phone: formData.mobile,
+                    name: validatePersonName(formData.name).cleaned,
+                    phone: validation.normalizedPhone,
                     password: formData.password,
                     role: role.toUpperCase(),
-                    language: lang
+                    language: lang,
+                    location: validateLocationText(formData.location).cleaned
                 })
             });
             const data = await res.json();
 
             if (res.ok) {
                 setView('login');
-                setApiNotice({ type: 'success', message: 'Registration successful! Please log in.' });
+                setFormData(EMPTY_FORM_DATA);
+                setErrors({});
+                setApiNotice({ type: 'success', messageKey: 'registration_success', message: t('registration_success') || 'Registration successful! Please log in.' });
             } else {
-                setApiNotice({ type: 'error', message: data.message || 'Registration failed' });
+                setApiNotice({ type: 'error', message: data.message || t('registration_failed') || 'Registration failed' });
             }
         } catch (err) {
-            setApiNotice({ type: 'error', message: err.message || 'Unable to connect to server' });
+            setApiNotice({ type: 'error', message: err.message || t('server_connect_error') || 'Unable to connect to server' });
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
     const updateForm = (field, val) => {
         let cleanVal = typeof val === 'string' ? val : "";
         if (field === 'mobile') {
-            cleanVal = normalizeToDigits(cleanVal);
-            if (cleanVal.length > 10) cleanVal = cleanVal.slice(0, 10);
-        } else {
+            cleanVal = cleanVal.replace(/\D/g, '');
+        } else if (field !== 'password') {
             cleanVal = cleanVal.trimStart();
         }
         setFormData(prev => ({ ...prev, [field]: cleanVal }));
         if (errors[field]) setErrors(prev => ({ ...prev, [field]: null }));
     };
 
+    const handleVoiceConfirmChange = (field, pending) => {
+        setUnconfirmedVoice((prev) => ({ ...prev, [field]: Boolean(pending) }));
+    };
+
+    const setFieldError = (field, msg) => {
+        setErrors(prev => ({ ...prev, [field]: msg }));
+    };
+
     const voiceSteps = view === 'login'
-        ? [{ promptKey: 'tts_ask_mobile', onFill: (val) => updateForm('mobile', val) }]
+        ? [
+            { promptKey: 'tts_ask_mobile', fieldType: 'phone', onFill: (val) => updateForm('mobile', val) },
+            { promptKey: 'tts_ask_password', fieldType: 'password', onFill: (val) => updateForm('password', val) }
+        ]
         : [
-            { promptKey: 'tts_ask_name', onFill: (val) => updateForm('name', val) },
-            { promptKey: 'tts_ask_mobile', onFill: (val) => updateForm('mobile', val) },
-            { promptKey: 'tts_ask_location', onFill: (val) => updateForm('location', val) }
+            { promptKey: 'tts_ask_name', fieldType: 'name', onFill: (val) => updateForm('name', val) },
+            { promptKey: 'tts_ask_mobile', fieldType: 'phone', onFill: (val) => updateForm('mobile', val) },
+            { promptKey: 'tts_ask_location', fieldType: 'location', onFill: (val) => updateForm('location', val) }
         ];
 
     return (
@@ -278,30 +407,30 @@ export default function Auth({ defaultView = "login" }) {
 
                 {/* Narrow Tabs */}
                 <div style={{ display: 'flex', width: '100%', borderBottom: '2px solid var(--color-green-very-light)', marginBottom: '32px' }}>
-                    <button onClick={() => setView('login')} style={{ flex: 1, padding: '12px', fontSize: '1rem', background: 'transparent', cursor: 'pointer', fontWeight: view === 'login' ? 700 : 600, border: 'none', borderBottom: view === 'login' ? '3px solid var(--color-green-primary)' : 'none', color: view === 'login' ? 'var(--color-green-deep)' : 'var(--color-green-medium)' }} type="button">
+                    <button onClick={() => switchView('login')} style={{ flex: 1, padding: '12px', fontSize: '1rem', background: 'transparent', cursor: 'pointer', fontWeight: view === 'login' ? 700 : 600, border: 'none', borderBottom: view === 'login' ? '3px solid var(--color-green-primary)' : 'none', color: view === 'login' ? 'var(--color-green-deep)' : 'var(--color-green-medium)' }} type="button">
                         {role === 'farmer' ? t('farmer_login') : t('buyer_login')}
                     </button>
-                    <button onClick={() => setView('register')} style={{ flex: 1, padding: '12px', fontSize: '1rem', background: 'transparent', cursor: 'pointer', fontWeight: view === 'register' ? 700 : 600, border: 'none', borderBottom: view === 'register' ? '3px solid var(--color-green-primary)' : 'none', color: view === 'register' ? 'var(--color-green-deep)' : 'var(--color-green-medium)' }} type="button">
+                    <button onClick={() => switchView('register')} style={{ flex: 1, padding: '12px', fontSize: '1rem', background: 'transparent', cursor: 'pointer', fontWeight: view === 'register' ? 700 : 600, border: 'none', borderBottom: view === 'register' ? '3px solid var(--color-green-primary)' : 'none', color: view === 'register' ? 'var(--color-green-deep)' : 'var(--color-green-medium)' }} type="button">
                         {role === 'farmer' ? t('new_farmer') : t('buyer_new')}
                     </button>
                 </div>
 
-                <form onSubmit={view === 'login' ? handleLogin : handleRegister} style={{ width: '100%' }}>
+                <form key={`${role}-${view}`} onSubmit={view === 'login' ? handleLogin : handleRegister} autoComplete="off" style={{ width: '100%' }}>
 
                     {view === 'register' && (
-                        <InputWrapper label={role === 'farmer' ? t('farmer_name') : 'Buyer Name'} field="name" placeholder={t('enter_name')} value={formData.name} onChange={updateForm} error={errors.name} />
+                        <InputWrapper inputId={`fc-${role}-${view}-name`} inputName={`fc_${role}_${view}_name`} label={role === 'farmer' ? t('farmer_name') : (t('buyer_name') || 'Buyer Name')} field="name" voiceType="name" placeholder={t('enter_name')} value={formData.name} onChange={updateForm} onFieldError={setFieldError} error={errors.name} />
                     )}
 
-                    <InputWrapper label={t('mobile_number')} field="mobile" placeholder={t('enter_mobile')} value={formData.mobile} onChange={updateForm} error={errors.mobile} />
+                    <InputWrapper inputId={`fc-${role}-${view}-mobile`} inputName={`fc_${role}_${view}_mobile`} label={t('mobile_number')} field="mobile" voiceType="phone" requireVoiceConfirm={view === 'login'} onVoiceConfirmChange={handleVoiceConfirmChange} placeholder={t('enter_mobile')} value={formData.mobile} onChange={updateForm} onFieldError={setFieldError} error={errors.mobile} />
 
                     {view === 'register' && (
-                        <InputWrapper label={t('location')} field="location" placeholder={t('enter_location')} value={formData.location} onChange={updateForm} error={errors.location} />
+                        <InputWrapper inputId={`fc-${role}-${view}-location`} inputName={`fc_${role}_${view}_location`} label={t('location')} field="location" voiceType="location" placeholder={t('enter_location')} value={formData.location} onChange={updateForm} onFieldError={setFieldError} error={errors.location} />
                     )}
 
                     {view === 'login' ? (
-                        <InputWrapper label={t('password')} field="password" placeholder={t('enter_login_password')} isPassword={true} value={formData.password} onChange={updateForm} error={errors.password} />
+                        <InputWrapper inputId={`fc-${role}-login-password`} inputName={`fc_${role}_login_password`} label={t('password')} field="password" voiceType="password" requireVoiceConfirm={true} onVoiceConfirmChange={handleVoiceConfirmChange} placeholder={t('enter_login_password')} isPassword={true} value={formData.password} onChange={updateForm} onFieldError={setFieldError} error={errors.password} />
                     ) : (
-                        <InputWrapper label={t('password')} field="password" placeholder={t('enter_password')} isPassword={true} value={formData.password} onChange={updateForm} error={errors.password} />
+                        <InputWrapper inputId={`fc-${role}-register-password`} inputName={`fc_${role}_register_password`} label={t('password')} field="password" placeholder={t('enter_password')} isPassword={true} value={formData.password} onChange={updateForm} error={errors.password} />
                     )}
 
                     {view === 'login' && (
@@ -317,8 +446,8 @@ export default function Auth({ defaultView = "login" }) {
                                 <ShieldCheck size={18} color="var(--color-green-primary)" />
                             </div>
                             <div>
-                                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-green-deep)' }}>Your Data is Secure</div>
-                                <div style={{ fontSize: '0.8rem', color: 'var(--color-green-dark)' }}>We protect your information and help you grow with technology.</div>
+                                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-green-deep)' }}>{t('data_secure_title') || 'Your Data is Secure'}</div>
+                                <div style={{ fontSize: '0.8rem', color: 'var(--color-green-dark)' }}>{t('data_secure_desc') || 'We protect your information and help you grow with technology.'}</div>
                             </div>
                         </div>
                     )}
@@ -329,11 +458,11 @@ export default function Auth({ defaultView = "login" }) {
                             backgroundColor: apiNotice.type === 'success' ? '#E8F5E9' : apiNotice.type === 'warning' ? '#FFF8E1' : apiNotice.type === 'info' ? '#E3F2FD' : '#FFEBEE',
                             padding: '12px', borderRadius: '8px', marginBottom: '20px', fontSize: '0.9rem', fontWeight: 600, textAlign: 'center'
                         }}>
-                            {apiNotice.message}
+                            {apiNotice.messageKey ? (t(apiNotice.messageKey) || apiNotice.message) : apiNotice.message}
                         </div>
                     )}
 
-                    <motion.button whileHover={{ scale: 1.01, boxShadow: '0 6px 16px rgba(0, 90, 50, 0.25)' }} whileTap={{ scale: 0.99 }} type="submit" style={{ width: '100%', padding: '18px', borderRadius: '14px', border: 'none', cursor: 'pointer', backgroundColor: 'var(--color-green-deep)', color: 'var(--color-white)', fontSize: '1.1rem', fontWeight: 700, transition: 'all 0.2s' }}>
+                    <motion.button disabled={isSubmitting} whileHover={{ scale: isSubmitting ? 1 : 1.01, boxShadow: '0 6px 16px rgba(0, 90, 50, 0.25)' }} whileTap={{ scale: 0.99 }} type="submit" style={{ width: '100%', padding: '18px', borderRadius: '14px', border: 'none', cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: isSubmitting ? 0.75 : 1, backgroundColor: 'var(--color-green-deep)', color: 'var(--color-white)', fontSize: '1.1rem', fontWeight: 700, transition: 'all 0.2s' }}>
                         {view === 'login' ? t('login_btn') : (role === 'farmer' ? t('create_profile_btn') : t('buyer_new'))}
                     </motion.button>
                 </form>
@@ -342,7 +471,7 @@ export default function Auth({ defaultView = "login" }) {
                 <div style={{ width: '100%', marginTop: '32px', textAlign: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px', color: 'var(--color-green-medium)' }}>
                         <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--color-green-light)' }}></div>
-                        <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>OR</span>
+                        <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{t('or_divider') || 'OR'}</span>
                         <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--color-green-light)' }}></div>
                     </div>
 

@@ -30,7 +30,7 @@ router.use('/crops', requireRole('FARMER'), cropRoutes);
 router.use('/crop-passports', requireRole('FARMER'), passportRoutes);
 router.use('/digital-twin', requireRole('FARMER'), digitalTwinRoutes);
 router.use('/weather', requireRole('FARMER'), weatherRoutes);
-router.use('/ai', requireRole('FARMER'), aiRoutes);
+router.use('/ai', requireRole('FARMER', 'BUYER'), aiRoutes);
 
 const farmerOrderRoutes = require('./farmerOrderRoutes');
 

@@ -1,22 +1,29 @@
 import React from 'react';
-import { MessageSquare } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import AiChatWorkspace from '../../components/common/AiChatWorkspace';
 
 export default function BuyerMessages() {
     const { t } = useLanguage();
 
     return (
-        <main style={{ paddingBottom: 40 }}>
-            <header style={{ marginBottom: 24 }}>
-                <h1 style={{ color: 'var(--color-green-deep)', fontSize: '2rem', fontWeight: 900, marginBottom: 8 }}>{t('side_messages') || 'Messages'}</h1>
-            </header>
-            <section style={{ maxWidth: 680, margin: '48px auto', padding: '36px 24px', textAlign: 'center', background: '#fff', border: '1px solid var(--color-green-very-light)', borderRadius: 18 }}>
-                <MessageSquare size={34} color="var(--color-green-primary)" />
-                <h2 style={{ color: 'var(--color-green-deep)' }}>{t('messages_not_available') || 'Buyer-farmer messaging is not available yet.'}</h2>
-                <p style={{ color: 'var(--color-green-dark)', lineHeight: 1.6 }}>{t('messages_not_available_desc') || 'Conversations are not currently connected to a buyer-farmer messaging service.'}</p>
-                <Link to="/buyer/marketplace" style={{ color: 'var(--color-green-deep)', fontWeight: 800 }}>{t('explore_marketplace') || 'Browse Marketplace'}</Link>
-            </section>
-        </main>
+        <AiChatWorkspace
+            backTo="/buyer-dashboard"
+            backLabel={t('back_to_dashboard') || 'Back to Dashboard'}
+            title={t('buyer_ai_title') || 'Buyer AI Assistant'}
+            subtitle={t('buyer_ai_subtitle') || 'Ask about available produce, crop prices, farmer locations, your cart, and orders.'}
+            howItWorksTitle={t('how_it_works') || 'How it works'}
+            howItWorksDesc={t('buyer_how_it_works_desc') || 'Your assistant checks live marketplace listings, farmer locations, your shopping cart, and order records to give accurate answers.'}
+            defaultChatTitle={t('buyer_general_chat') || 'Buyer Assistant Chat'}
+            newChatTitlePrefix={t('recent_chats') || 'Recent Chats'}
+            initialGreeting={t('buyer_assistant_initial') || 'Hello! I am your FarmChain Buyer Assistant. Ask me about available crops, prices, farmer locations, your cart, or your orders.'}
+            suggestedQuestions={[
+                t('buyer_suggested_q1') || 'What produce is currently available and at what prices?',
+                t('buyer_suggested_q2') || 'What is in my cart right now?',
+                t('buyer_suggested_q3') || 'What is the status of my recent orders?'
+            ]}
+            thinkingText={t('buyer_thinking') || 'Checking marketplace & order data...'}
+            placeholder={t('buyer_ask_placeholder') || 'Ask about produce, prices, cart, or orders...'}
+            embedded
+        />
     );
 }

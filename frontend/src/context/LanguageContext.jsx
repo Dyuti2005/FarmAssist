@@ -1,16 +1,24 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useState, useContext, useEffect } from 'react';
 import { translations } from '../constants/translations';
+
+const SUPPORTED_LANGUAGES = ['en', 'kn', 'hi'];
+const normalizeLang = (value) => (SUPPORTED_LANGUAGES.includes(value) ? value : 'en');
 
 const LanguageContext = createContext();
 
 export const LanguageProvider = ({ children }) => {
     const [lang, setLang] = useState(() => {
-        return localStorage.getItem('farmchain_language') || 'en';
+        return normalizeLang(localStorage.getItem('farmchain_language'));
     });
 
+    useEffect(() => {
+        document.documentElement.lang = lang;
+    }, [lang]);
+
     const handleSetLang = (newLang) => {
-        localStorage.setItem('farmchain_language', newLang);
-        setLang(newLang);
+        const safeLang = normalizeLang(newLang);
+        localStorage.setItem('farmchain_language', safeLang);
+        setLang(safeLang);
     };
 
     const t = (key) => {

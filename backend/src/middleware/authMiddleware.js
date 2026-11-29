@@ -22,10 +22,10 @@ const verifyToken = (req, res, next) => {
     }
 };
 
-const requireRole = (requiredRole) => {
+const requireRole = (...allowedRoles) => {
     return (req, res, next) => {
-        if (!req.user || req.user.role !== requiredRole) {
-            return res.status(403).json({ message: `Forbidden: requires ${requiredRole} role` });
+        if (!req.user || !allowedRoles.includes(req.user.role)) {
+            return res.status(403).json({ message: `Forbidden: requires ${allowedRoles.join(' or ')} role` });
         }
         next();
     };

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mic, X, Check, RefreshCw, AlertCircle, ShoppingCart } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { speakText } from '../../services/voice/speechService';
+import { speakText, stopSpeaking, getRecognitionLanguage } from '../../services/voice/speechService';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 
 // Background aesthetic components copying the reference
@@ -55,17 +55,15 @@ export default function RoleSelection() {
 
     const [selectedRole, setSelectedRole] = useState(null);
     const [isVoiceActive, setIsVoiceActive] = useState(false);
-    const { isListening, error, startListening, stopListening } = useVoiceInput();
+    const { isListening, error, clearError, startListening, stopListening, abortListening } = useVoiceInput();
     const [recognizedRole, setRecognizedRole] = useState(null);
     const [liveText, setLiveText] = useState("");
-
-    const getRecLang = () => {
-        if (lang === 'kn') return 'kn-IN';
-        if (lang === 'hi') return 'hi-IN';
-        return 'en-IN';
-    };
+    const voiceFlowRef = useRef(0);
+    const navigatingRef = useRef(false);
 
     const handleRoleSelect = (role) => {
+        if (navigatingRef.current) return;
+        navigatingRef.current = true;
         setSelectedRole(role);
         setTimeout(() => {
             navigate('/login?role=' + role);
@@ -73,24 +71,29 @@ export default function RoleSelection() {
     };
 
     const speakPrompt = (text, callback) => {
-        speakText(text, getRecLang(), callback);
+        const flowId = ++voiceFlowRef.current;
+        clearError();
+        speakText(text, getRecognitionLanguage(lang), () => {
+            if (voiceFlowRef.current !== flowId) return;
+            callback();
+        });
     };
 
     const handleStartListening = () => {
         setRecognizedRole(null);
         setLiveText("");
+        clearError();
 
         startListening(
-            (finalTranscript, interimTranscript) => {
-                // Show real-time text to user but DO NOT process yet
-                setLiveText((finalTranscript + " " + interimTranscript).trim());
+            (finalTranscript, interimTranscript, combined) => {
+                setLiveText(combined || (finalTranscript + " " + interimTranscript).trim());
             },
             null,
             (completeTranscript) => {
-                // Process only when speech recognition naturally completes (wait till ended)
-                const transcript = completeTranscript.toLowerCase();
-                const farmerKeywords = ['farm', 'farmer', 'ರೈತ', 'ರೈತರು', 'ರೈತನು', 'किसान'];
-                const buyerKeywords = ['buy', 'buyer', 'ಖರೀದಿದಾರ', 'ಖರೀದಿದಾರರು', 'खरीदार', 'खरीदने'];
+                const transcript = (completeTranscript || '').toLowerCase();
+                if (!transcript) return;
+                const farmerKeywords = ['farm', 'farmer', 'ರೈತ', 'ರೈತರು', 'ರೈತನು', 'किसान', 'खेती'];
+                const buyerKeywords = ['buy', 'buyer', 'ಖರೀದಿದಾರ', 'ಖರೀದಿದಾರರು', 'खरीदार', 'खरीदने', 'खरीद'];
 
                 let detected = null;
                 if (farmerKeywords.some(kw => transcript.includes(kw))) {
@@ -102,26 +105,33 @@ export default function RoleSelection() {
                 if (detected) {
                     setRecognizedRole(detected);
                 } else {
-                    setLiveText("Could not match role. Please try again.");
+                    setLiveText(t('could_not_match_role') || "Could not match role. Please try again.");
                 }
-            }
+            },
+            { continuous: false, silenceMs: 3000, initialWaitMs: 7000 }
         );
     };
 
     const startVoiceFlow = () => {
+        setRecognizedRole(null);
+        setLiveText("");
         setIsVoiceActive(true);
         speakPrompt(t('say_farmer_or_buyer'), handleStartListening);
     };
 
     const cancelVoice = () => {
-        stopListening();
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        voiceFlowRef.current += 1;
+        abortListening();
+        stopSpeaking();
         setIsVoiceActive(false);
     };
 
     const confirmVoiceRole = () => {
         if (recognizedRole) {
-            cancelVoice();
+            voiceFlowRef.current += 1;
+            abortListening();
+            stopSpeaking();
+            setIsVoiceActive(false);
             handleRoleSelect(recognizedRole);
         }
     };
@@ -178,7 +188,7 @@ export default function RoleSelection() {
                     >
                         {/* Top Aspect Ratio Box for Photo */}
                         <div style={{ position: 'relative', width: '100%', paddingBottom: '85%', backgroundColor: 'var(--color-green-very-light)' }}>
-                            <img src="/images/farmer.png" alt="Farmer" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <img src="/images/farmer.png" alt={t('farmer') || "Farmer"} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
 
                             {/* Overlapping Wave SVG matched to photo bottom */}
                             <div style={{ position: 'absolute', bottom: '-2px', left: 0, width: '100%' }}>
@@ -220,7 +230,7 @@ export default function RoleSelection() {
                     >
                         {/* Top Aspect Ratio Box for Photo */}
                         <div style={{ position: 'relative', width: '100%', paddingBottom: '85%', backgroundColor: 'var(--color-green-very-light)' }}>
-                            <img src="/images/buyer.png" alt="Buyer" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <img src="/images/buyer.png" alt={t('buyer') || "Buyer"} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
 
                             {/* Overlapping Wave SVG matched to photo bottom */}
                             <div style={{ position: 'absolute', bottom: '-2px', left: 0, width: '100%' }}>

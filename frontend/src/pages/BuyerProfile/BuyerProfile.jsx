@@ -3,6 +3,7 @@ import { ArrowLeft, LogOut, User, MapPin, Building, Phone, Mail, ShoppingCart, S
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { useLanguage } from '../../context/LanguageContext';
+import { translatePersonName, translatePlaceName } from '../../utils/textTranslator.js';
 
 export default function BuyerProfile() {
     const { lang, t } = useLanguage();
@@ -48,7 +49,7 @@ export default function BuyerProfile() {
                         <User size={50} color="var(--color-green-primary)" />
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', textAlign: 'center' }}>
-                        <h2 style={{ color: 'var(--color-green-deep)', fontSize: '1.5rem', fontWeight: 800 }}>{b.name || t('setup_profile')}</h2>
+                        <h2 style={{ color: 'var(--color-green-deep)', fontSize: '1.5rem', fontWeight: 800 }}>{b.name ? translatePersonName(b.name, lang) : t('setup_profile')}</h2>
                         <ShieldCheck size={20} color="var(--color-green-primary)" />
                     </div>
                     <p style={{ color: 'var(--color-green-medium)', fontWeight: 600, fontSize: '1rem', marginBottom: '16px' }}>{t('verified_buyer')}</p>
@@ -81,7 +82,7 @@ export default function BuyerProfile() {
                             <MapPin size={20} color="var(--color-green-medium)" />
                             <div>
                                 <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('location')}</div>
-                                <div style={{ fontSize: '0.95rem', color: 'var(--color-green-deep)', fontWeight: 700 }}>{b.location || t('not_set')}</div>
+                                <div style={{ fontSize: '0.95rem', color: 'var(--color-green-deep)', fontWeight: 700 }}>{b.location ? translatePlaceName(b.location, lang) : t('not_set')}</div>
                             </div>
                         </div>
                     </div>

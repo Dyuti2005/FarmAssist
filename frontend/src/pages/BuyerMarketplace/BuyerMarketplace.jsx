@@ -5,9 +5,11 @@ import { getProductImage } from '../../utils/imageMapper';
 import { sanitizeProductsList } from '../../utils/dataCleaner';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
+import { translateCategory, translateUnit } from '../../utils/i18nHelpers';
+import { translateCropName, translatePersonName, translatePlaceName } from '../../utils/textTranslator.js';
 
 export default function BuyerMarketplace() {
-    const { t } = useLanguage();
+    const { t, lang } = useLanguage();
     const [search, setSearch] = useState('');
     const [category, setCategory] = useState('All');
     const [products, setProducts] = useState([]);
@@ -169,33 +171,33 @@ export default function BuyerMarketplace() {
                                 <div style={{ width: '100%', height: '160px', borderRadius: '12px', overflow: 'hidden', marginBottom: '16px', position: 'relative' }}>
                                     <img src={getProductImage(item.title)} alt={item.title} onError={(e) => { e.target.onerror = null; e.target.src = '/images/pulses.jpg'; }} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                     <div style={{ position: 'absolute', top: '12px', left: '12px', backgroundColor: 'var(--color-green-primary)', color: 'white', padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 800 }}>
-                                        {t('grade') || 'Grade'}: {item.grade ? (t(`grade_${item.grade.toLowerCase()}`) || item.grade) : '-'}
+                                        {t('grade') || 'Grade'}: {item.grade ? (t(`grade_${item.grade.toLowerCase()}`) || translateCropName(item.grade, lang)) : '-'}
                                     </div>
                                     <button type="button" aria-label={watchlistedIds.has(item.id) ? t('remove_watchlist') : t('add_watchlist')} onClick={() => toggleWatchlist(item.id)} style={{ position: 'absolute', top: '12px', right: '12px', backgroundColor: 'rgba(255,255,255,0.95)', padding: '8px', border: 0, borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
                                         <Heart size={18} fill={watchlistedIds.has(item.id) ? 'var(--color-green-primary)' : 'none'} color="var(--color-green-primary)" />
                                     </button>
                                 </div>
                                 <div style={{ flex: 1 }}>
-                                    <div style={{ color: 'var(--color-green-medium)', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px', textTransform: 'uppercase' }}>{item.category ? (t(`cat_${item.category.toLowerCase().replace(/ & /g, '_').replace(/ /g, '_')}`) || item.category) : '-'}</div>
+                                    <div style={{ color: 'var(--color-green-medium)', fontSize: '0.8rem', fontWeight: 700, marginBottom: '4px', textTransform: 'uppercase' }}>{translateCategory(item.category, t)}</div>
                                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px', marginBottom: '8px' }}>
-                                        <div style={{ color: 'var(--color-green-deep)', fontWeight: 800, fontSize: '1.1rem', lineHeight: 1.3 }}>{item.title}</div>
+                                        <div style={{ color: 'var(--color-green-deep)', fontWeight: 800, fontSize: '1.1rem', lineHeight: 1.3 }}>{translateCropName(item.title, lang)}</div>
                                         {item.verified && <ShieldCheck size={18} color="var(--color-green-primary)" style={{ flexShrink: 0 }} title={t('verified_produce') || "Verified Produce"} />}
                                     </div>
-                                    <div style={{ color: 'var(--color-green-primary)', fontWeight: 900, fontSize: '1.3rem', marginBottom: '16px' }}>{item.price}</div>
+                                    <div style={{ color: 'var(--color-green-primary)', fontWeight: 900, fontSize: '1.3rem', marginBottom: '16px' }}>{item.priceValue != null ? `₹${item.priceValue}/${translateUnit(item.unit, t)}` : item.price}</div>
 
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px', padding: '12px', backgroundColor: 'var(--color-bg-lightest)', borderRadius: '8px' }}>
                                         <div style={{ color: 'var(--color-green-dark)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
-                                            <Package size={16} color="var(--color-green-medium)" /> {item.qty} {t('available') || 'available'}
+                                            <Package size={16} color="var(--color-green-medium)" /> {item.quantity != null ? `${item.quantity} ${translateUnit(item.unit, t)}` : item.qty} {t('available') || 'available'}
                                         </div>
                                         <div style={{ color: 'var(--color-green-dark)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
-                                            <MapPin size={16} color="var(--color-green-medium)" /> {item.loc}
+                                            <MapPin size={16} color="var(--color-green-medium)" /> {!item.loc || item.loc === 'Unknown Location' ? t('data_not_available') : translatePlaceName(item.loc, lang)}
                                         </div>
                                         <div style={{ color: 'var(--color-green-dark)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
                                             <div style={{ width: 16, height: 16, borderRadius: '50%', backgroundColor: 'var(--color-green-medium)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: 10 }}>F</div>
-                                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.farmer}</span>
+                                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{translatePersonName(item.farmer, lang)}</span>
                                         </div>
                                         <div style={{ color: 'var(--color-green-dark)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
-                                            <Calendar size={16} color="var(--color-green-medium)" /> {t('harvest') || 'Harvest'}: {item.harvestDate}
+                                            <Calendar size={16} color="var(--color-green-medium)" /> {t('harvest') || 'Harvest'}: {!item.harvestDate || item.harvestDate === 'N/A' ? t('data_not_available') : item.harvestDate}
                                         </div>
                                     </div>
                                 </div>

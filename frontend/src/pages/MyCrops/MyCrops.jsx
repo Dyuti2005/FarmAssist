@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, Droplets, Edit2, Leaf, MapPin, Plus, Sprout, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
+import { translateCropName } from '../../utils/textTranslator.js';
+import { VoiceEnabledInput } from '../../components/common/VoiceMicButton';
 
 const emptyForm = {
     cropName: '',
@@ -135,7 +137,7 @@ export default function MyCrops() {
             setFormOpen(false);
             setForm(emptyForm);
             setEditingId(null);
-            setNotice(t(editingId ? 'crop_update_success' : 'crop_save_success'));
+            setNotice(editingId ? 'crop_update_success' : 'crop_save_success');
         } catch (saveError) {
             setError(saveError.message || t('crop_save_error'));
         } finally {
@@ -155,7 +157,7 @@ export default function MyCrops() {
             if (response.status === 409) throw new Error(t('crop_delete_linked'));
             if (!response.ok) throw new Error(t('crop_save_error'));
             setCrops((current) => current.filter((item) => item.id !== crop.id));
-            setNotice(t('crop_delete_success'));
+            setNotice('crop_delete_success');
         } catch (deleteError) {
             setError(deleteError.message);
         }
@@ -192,15 +194,15 @@ export default function MyCrops() {
                 {!formOpen && <button type="button" onClick={openAddForm} style={{ display: 'inline-flex', gap: 9, alignItems: 'center', border: 0, borderRadius: 12, padding: '13px 18px', background: 'var(--color-green-deep)', color: '#fff', fontWeight: 800, cursor: 'pointer', fontSize: '0.98rem' }}><Plus size={19} /> {t('add_crop')}</button>}
             </header>
 
-            {notice && <div role="status" style={{ background: '#eaf7ed', color: '#14532d', border: '1px solid #b7dfc0', padding: 13, borderRadius: 12, marginBottom: 16 }}>{notice}</div>}
+            {notice && <div role="status" style={{ background: '#eaf7ed', color: '#14532d', border: '1px solid #b7dfc0', padding: 13, borderRadius: 12, marginBottom: 16 }}>{t(notice) || notice}</div>}
             {error && <div role="alert" style={{ background: '#fff1f0', color: '#9f2d25', border: '1px solid #f1c4c0', padding: 13, borderRadius: 12, marginBottom: 16 }}>{t(error) || error}</div>}
 
             {formOpen && <section aria-labelledby="crop-form-title" style={{ background: '#fff', border: '1px solid var(--color-green-very-light)', borderRadius: 20, padding: 'clamp(18px, 4vw, 28px)', boxShadow: '0 8px 28px rgba(0, 70, 38, .06)', marginBottom: 28 }}>
                 <h2 id="crop-form-title" style={{ margin: '0 0 22px', color: 'var(--color-green-deep)', fontSize: '1.25rem' }}>{t(editingId ? 'update_crop' : 'add_crop')}</h2>
                 <form onSubmit={handleSubmit} noValidate>
                     <div className="crop-form-grid">
-                        <label><span style={labelStyle}>{t('crop_name_label')} *</span><input name="cropName" value={form.cropName} onChange={handleChange} style={fieldStyle} maxLength={100} /></label>
-                        <label><span style={labelStyle}>{t('crop_variety_label')}</span><input name="variety" value={form.variety} onChange={handleChange} style={fieldStyle} maxLength={100} /></label>
+                        <label><span style={labelStyle}>{t('crop_name_label')} *</span><VoiceEnabledInput fieldType="crop" value={form.cropName} onChangeValue={(val) => setForm((current) => ({ ...current, cropName: val }))} style={fieldStyle} maxLength={100} /></label>
+                        <label><span style={labelStyle}>{t('crop_variety_label')}</span><VoiceEnabledInput fieldType="text" value={form.variety} onChangeValue={(val) => setForm((current) => ({ ...current, variety: val }))} style={fieldStyle} maxLength={100} /></label>
                         <label><span style={labelStyle}>{t('cultivation_area')} *</span><input name="cultivationArea" type="number" min="0.01" step="0.01" value={form.cultivationArea} onChange={handleChange} style={fieldStyle} inputMode="decimal" /></label>
                         <label><span style={labelStyle}>{t('sowing_date')}</span><input name="sowingDate" type="date" value={form.sowingDate} onChange={handleChange} style={fieldStyle} /></label>
                         <label><span style={labelStyle}>{t('soil_type')}</span><select name="soilType" value={form.soilType} onChange={handleChange} style={fieldStyle}><option value="">{t('select_option')}</option>{soilOptions.map((option) => <option key={option} value={option}>{t(`soil_${option}`)}</option>)}</select></label>
@@ -227,7 +229,7 @@ export default function MyCrops() {
                     <article key={crop.id} style={{ background: '#fff', border: '1px solid var(--color-green-very-light)', borderRadius: 18, padding: 20, boxShadow: '0 4px 16px rgba(0, 70, 38, .04)' }}>
                         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 17 }}>
                             <div style={{ background: '#edf7ef', width: 44, height: 44, borderRadius: 14, display: 'grid', placeItems: 'center', flexShrink: 0 }}><Leaf color="var(--color-green-primary)" size={22} /></div>
-                            <div style={{ minWidth: 0, flex: 1 }}><h2 style={{ margin: 0, color: 'var(--color-green-deep)', fontSize: '1.15rem', overflowWrap: 'anywhere' }}>{crop.cropName}</h2><p style={{ margin: '5px 0 0', color: 'var(--color-green-dark)' }}>{crop.variety || t('data_not_available')}</p></div>
+                            <div style={{ minWidth: 0, flex: 1 }}><h2 style={{ margin: 0, color: 'var(--color-green-deep)', fontSize: '1.15rem', overflowWrap: 'anywhere' }}>{translateCropName(crop.cropName, lang)}</h2><p style={{ margin: '5px 0 0', color: 'var(--color-green-dark)' }}>{crop.variety ? translateCropName(crop.variety, lang) : t('data_not_available')}</p></div>
                         </div>
                         <div style={{ display: 'grid', gap: 11, color: 'var(--color-green-dark)', fontSize: '.92rem' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><MapPin size={16} /> {crop.cultivationArea != null ? `${crop.cultivationArea} ${t('acres')}` : t('data_not_available')}</div>

@@ -10,7 +10,7 @@ import { useVoiceInput } from '../hooks/useVoiceInput'; // 1. import custom hook
 export default function BuyerLayout({ children }) {
     const { lang, setLang, t } = useLanguage();
     const location = useLocation();
-    const { startListening, stopListening, isListening } = useVoiceInput();
+    const { startListening, stopListening, isListening, error: voiceError, clearError } = useVoiceInput();
     const [searchText, setSearchText] = useState('');
 
     // Active check function
@@ -22,7 +22,7 @@ export default function BuyerLayout({ children }) {
         { icon: ShoppingCart, label: t('side_orders') || 'My Orders', path: '/orders' },
         { icon: FileText, label: t('side_contracts') || 'My Contracts', path: '/contracts' },
         { icon: Bookmark, label: t('side_watchlist') || 'My Watchlist', path: '/watchlist' },
-        { icon: MessageSquare, label: t('side_messages') || 'Messages', badge: 2, path: '/messages' },
+        { icon: MessageSquare, label: t('side_messages') || 'Messages', path: '/messages' },
         { icon: CreditCard, label: t('side_payments') || 'Payments', path: '/payments' },
         { icon: BarChart2, label: t('side_reports') || 'Reports', path: '/reports' },
         { icon: Settings, label: t('side_settings') || 'Settings', path: '/settings' },
@@ -34,10 +34,11 @@ export default function BuyerLayout({ children }) {
         if (isListening) {
             stopListening();
         } else {
+            clearError();
             originalSearchRef.current = searchText.trim();
             startListening(
-                (finalTranscript, interimTranscript) => {
-                    const currentStr = (finalTranscript + ' ' + interimTranscript).trim();
+                (finalTranscript, interimTranscript, combined) => {
+                    const currentStr = (combined || `${finalTranscript} ${interimTranscript}`).trim();
                     if (currentStr) {
                         const space = originalSearchRef.current ? ' ' : '';
                         setSearchText(originalSearchRef.current + space + currentStr);
@@ -92,8 +93,8 @@ export default function BuyerLayout({ children }) {
                                 onChange={(e) => setSearchText(e.target.value)}
                                 style={{ border: 'none', background: 'transparent', outline: 'none', padding: '6px 12px', flex: 1, color: 'var(--color-green-deep)' }}
                             />
-                            <button onClick={handleMicClick} style={{ background: isListening ? '#ffebee' : 'transparent', padding: '6px', borderRadius: '50%', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.3s' }}>
-                                <Mic color={isListening ? '#f44336' : "var(--color-green-primary)"} size={16} />
+                            <button type="button" onClick={handleMicClick} title={voiceError || (isListening ? (t('stop_listening') || 'Stop listening') : (t('start_voice_input') || 'Start voice input'))} aria-label={t('start_voice_input') || 'Start voice input'} style={{ background: isListening ? '#ffebee' : 'transparent', padding: '6px', borderRadius: '50%', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.3s' }}>
+                                <Mic color={isListening ? '#f44336' : (voiceError ? '#D32F2F' : "var(--color-green-primary)")} size={16} />
                             </button>
                         </div>
                         <button style={{ background: 'var(--color-bg-lightest)', padding: '8px', borderRadius: '50%', border: '1px solid var(--color-green-very-light)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Bell color="var(--color-green-primary)" size={18} /></button>

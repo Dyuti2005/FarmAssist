@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { buyerDashboardSampleOrders } from '../../constants/buyerDashboardSamples.js';
+import { translateUnit } from '../../utils/i18nHelpers';
+import { translateCropName, translatePersonName } from '../../utils/textTranslator.js';
 
 export default function BuyerOrders() {
     const { t, lang } = useLanguage();
@@ -62,9 +64,9 @@ export default function BuyerOrders() {
                     {displayedOrders.map((order) => {
                         const sStyle = getStatusStyle(order.status);
                         const orderItems = order.items?.map((item) => [
-                            item.productName,
-                            `${Number(item.quantity).toLocaleString(dateLocale)} ${item.unit}`,
-                            item.farmerName
+                            translateCropName(item.productName, lang),
+                            `${Number(item.quantity).toLocaleString(dateLocale)} ${translateUnit(item.unit, t)}`,
+                            item.farmerName ? translatePersonName(item.farmerName, lang) : null
                         ].filter(Boolean).join(' · ')).join(', ');
                         const orderDate = new Date(`${String(order.date).slice(0, 10)}T12:00:00`).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' });
                         return (
@@ -77,10 +79,10 @@ export default function BuyerOrders() {
                                         <div style={{ backgroundColor: sStyle.bg, color: sStyle.color, padding: '4px 10px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase' }}>
                                             {t(`status_${order.status.toLowerCase()}`) || order.status}
                                         </div>
-                                        {order.isSample && <span style={{ color: 'var(--color-green-dark)', background: 'var(--color-green-very-light)', padding: '4px 8px', borderRadius: '8px', fontSize: '.7rem', fontWeight: 750 }}>Sample</span>}
+                                        {order.isSample && <span style={{ color: 'var(--color-green-dark)', background: 'var(--color-green-very-light)', padding: '4px 8px', borderRadius: '8px', fontSize: '.7rem', fontWeight: 750 }}>{t('sample_listing') || 'Sample'}</span>}
                                     </div>
                                     <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-green-deep)' }}>
-                                        {order.previewName} {order.itemCount > 1 ? `+ ${order.itemCount - 1} ${t('items_count_suffix')}` : ''}
+                                        {translateCropName(order.previewName, lang)} {order.itemCount > 1 ? `+ ${order.itemCount - 1} ${t('items_count_suffix')}` : ''}
                                     </div>
                                     {orderItems && <div style={{ color: 'var(--color-green-dark)', fontSize: '.9rem', fontWeight: 600 }}>{orderItems}</div>}
                                     <div style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
