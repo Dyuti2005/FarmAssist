@@ -1,17 +1,24 @@
 import React, { useState } from 'react';
-import { Link, useLocation, Outlet } from 'react-router-dom';
+import { Link, useLocation, Outlet, useNavigate } from 'react-router-dom';
 import {
     Home, ShoppingBag, ShoppingCart, FileText, Bookmark, MessageSquare,
-    CreditCard, BarChart2, Settings, Mic, Bell, User, Search
+    CreditCard, BarChart2, Settings, Mic, Bell, User, Search, LogOut
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useVoiceInput } from '../hooks/useVoiceInput'; // 1. import custom hook
+import { clearAuthSession } from '../services/firebaseAuth.js';
 
 export default function BuyerLayout({ children }) {
     const { lang, setLang, t } = useLanguage();
     const location = useLocation();
+    const navigate = useNavigate();
     const { startListening, stopListening, isListening, error: voiceError, clearError } = useVoiceInput();
     const [searchText, setSearchText] = useState('');
+
+    const handleLogout = async () => {
+        await clearAuthSession();
+        navigate('/role-selection', { replace: true });
+    };
 
     // Active check function
     const isActive = (path) => location.pathname === path;
@@ -72,16 +79,21 @@ export default function BuyerLayout({ children }) {
                 </div>
 
                 <div style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
-                    <div style={{ backgroundColor: 'var(--color-bg-lightest)', borderRadius: '24px', display: 'flex', padding: '4px', border: '1px solid var(--color-green-very-light)' }}>
-                        {[{ id: 'en', label: 'English' }, { id: 'kn', label: 'ಕನ್ನಡ' }, { id: 'hi', label: 'हिन्दी' }].map(l => (
-                            <button
-                                key={l.id}
-                                onClick={() => setLang(l.id)}
-                                type="button"
-                                style={{ padding: '6px 16px', borderRadius: '20px', backgroundColor: lang === l.id ? 'var(--color-white)' : 'transparent', color: lang === l.id ? 'var(--color-green-deep)' : 'var(--color-green-dark)', fontWeight: lang === l.id ? 700 : 500, fontSize: '0.85rem', border: 'none', cursor: 'pointer', boxShadow: lang === l.id ? '0 2px 6px rgba(0,0,0,0.06)' : 'none', transition: 'all 0.2s ease' }}>
-                                {l.label}
-                            </button>
-                        ))}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <div style={{ backgroundColor: 'var(--color-bg-lightest)', borderRadius: '24px', display: 'flex', padding: '4px', border: '1px solid var(--color-green-very-light)' }}>
+                            {[{ id: 'en', label: 'English' }, { id: 'kn', label: 'ಕನ್ನಡ' }, { id: 'hi', label: 'हिन्दी' }].map(l => (
+                                <button
+                                    key={l.id}
+                                    onClick={() => setLang(l.id)}
+                                    type="button"
+                                    style={{ padding: '6px 16px', borderRadius: '20px', backgroundColor: lang === l.id ? 'var(--color-white)' : 'transparent', color: lang === l.id ? 'var(--color-green-deep)' : 'var(--color-green-dark)', fontWeight: lang === l.id ? 700 : 500, fontSize: '0.85rem', border: 'none', cursor: 'pointer', boxShadow: lang === l.id ? '0 2px 6px rgba(0,0,0,0.06)' : 'none', transition: 'all 0.2s ease' }}>
+                                    {l.label}
+                                </button>
+                            ))}
+                        </div>
+                        <button type="button" onClick={handleLogout} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 12px', border: '1px solid var(--color-green-very-light)', borderRadius: '20px', backgroundColor: 'var(--color-white)', color: 'var(--color-green-dark)', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                            <LogOut size={16} /> {t('pr_logout') || 'Log Out'}
+                        </button>
                     </div>
                     <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
                         <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--color-bg-lightest)', borderRadius: '24px', border: '1px solid var(--color-green-very-light)', padding: '4px 12px', minWidth: '250px' }}>

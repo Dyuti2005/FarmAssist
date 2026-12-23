@@ -83,22 +83,34 @@ export function useAiChat({ defaultChatTitle = 'New Conversation', newChatTitleP
         const convId = activeConvIdRef.current;
         if (!convId) return;
 
-        setConversations((prev) => prev.map((c) => (c.id === convId ? { ...c, language: nextLang } : c)));
         try {
-            await fetch(`${API_BASE_URL}/api/ai/conversations/${convId}/language`, {
+            const res = await fetch(`${API_BASE_URL}/api/ai/conversations/${convId}/language`, {
                 method: 'PUT',
                 headers: getAuthHeaders(true),
                 body: JSON.stringify({ language: nextLang })
             });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.message || t('ai_error') || 'Failed to update conversation language.');
+            }
+            setMessages((data.messages || []).map((m) => ({
+                id: m.id,
+                sender: m.sender.toLowerCase(),
+                text: m.content,
+                time: formatTime(m.createdAt)
+            })));
+            setConversations((prev) => prev.map((c) => (c.id === convId ? { ...c, language: nextLang } : c)));
+            setLoadError(null);
         } catch (err) {
             console.error('Language sync error:', err);
+            setLoadError(err.message || t('ai_network_error') || 'Failed to update conversation language.');
         }
-    }, []);
+    }, [t]);
 
     // Sync active chat language whenever global app language changes
     useEffect(() => {
-        updateLanguage(lang);
-    }, [lang, updateLanguage]);
+        if (activeConvId && !loadingHistory) updateLanguage(lang);
+    }, [lang, activeConvId, loadingHistory, updateLanguage]);
 
     useEffect(() => {
         let cancelled = false;
@@ -208,15 +220,29 @@ export function useAiChat({ defaultChatTitle = 'New Conversation', newChatTitleP
                 throw new Error(data.message || t('ai_error') || 'Failed to get response from AI assistant.');
             }
 
-            setMessages((prev) => [
-                ...prev,
-                {
-                    id: data.messageObj?.id,
-                    sender: 'assistant',
-                    text: data.reply,
-                    time: formatTime(data.messageObj?.createdAt || new Date())
+            setMessages((prev) => {
+                const updated = [...prev];
+                for (let index = updated.length - 1; index >= 0; index -= 1) {
+                    if (updated[index].sender === 'user' && !updated[index].id) {
+                        updated[index] = {
+                            ...updated[index],
+                            id: data.userMessageObj?.id,
+                            text: data.userMessageObj?.content || updated[index].text,
+                            time: formatTime(data.userMessageObj?.createdAt || new Date())
+                        };
+                        break;
+                    }
                 }
-            ]);
+                return [
+                    ...updated,
+                    {
+                        id: data.messageObj?.id,
+                        sender: 'assistant',
+                        text: data.reply,
+                        time: formatTime(data.messageObj?.createdAt || new Date())
+                    }
+                ];
+            });
 
             setConversations((prev) => {
                 const target = prev.find((c) => c.id === convId);

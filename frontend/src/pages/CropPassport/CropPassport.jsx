@@ -15,23 +15,31 @@ import {
     Tractor
 } from 'lucide-react';
 import QRCode from 'qrcode';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { formatFarmSize } from '../../utils/farmSize.js';
+import { getProductImage } from '../../utils/imageMapper.js';
 import { cropProfileDefaults, farmerProfileDefaults } from '../../constants/farmerProfileDefaults.js';
 import { translateCropName, translatePlaceName } from '../../utils/textTranslator.js';
 
-const cropImageMap = [
-    ['rice', '/images/rice.png'],
-    ['wheat', '/images/wheat.png'],
-    ['tomato', '/images/tomato.png'],
-    ['pulse', '/images/pulses.jpg'],
-    ['groundnut', '/images/groundnut.jpg'],
-    ['peanut', '/images/groundnut.jpg'],
-    ['grape', '/images/grapes.png'],
-    ['mango', '/images/mango.png'],
-    ['apple', '/images/apples.png']
+const localizedCropImageMap = [
+    ['ಗೋಧಿ', '/images/wheat.png'],
+    ['गेहूँ', '/images/wheat.png'],
+    ['ಅಕ್ಕಿ', '/images/rice.png'],
+    ['ಭತ್ತ', '/images/rice.png'],
+    ['चावल', '/images/rice.png'],
+    ['धान', '/images/rice.png'],
+    ['ಮೆಕ್ಕೆಜೋಳ', '/images/maize.jpg'],
+    ['मक्का', '/images/maize.jpg'],
+    ['ಟೊಮೆಟೊ', '/images/tomato.png'],
+    ['टमाटर', '/images/tomato.png'],
+    ['ಕಡಲೆಕಾಯಿ', '/images/groundnut.jpg'],
+    ['मूँगफली', '/images/groundnut.jpg'],
+    ['ಈರುಳ್ಳಿ', '/images/onions.jpg'],
+    ['प्याज़', '/images/onions.jpg'],
+    ['ಆಲೂಗಡ್ಡೆ', '/images/potatoes.jpg'],
+    ['आलू', '/images/potatoes.jpg']
 ];
 
 const formatDate = (value, lang) => {
@@ -51,6 +59,9 @@ const stageLabel = (status, t) => {
 
 export default function CropPassport() {
     const { t, lang } = useLanguage();
+    const [searchParams] = useSearchParams();
+    const requestedPassportNumber = searchParams.get('passport')?.trim() || '';
+    const requestedCropId = searchParams.get('crop')?.trim() || '';
     const [passportData, setPassportData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [verifying, setVerifying] = useState(false);
@@ -58,11 +69,13 @@ export default function CropPassport() {
     const [copied, setCopied] = useState('');
 
     useEffect(() => {
+        let isCurrentRequest = true;
         const fetchData = async () => {
             setLoading(true);
             try {
                 const token = localStorage.getItem('fc_token');
                 if (!token) {
+                    setPassportData(null);
                     setLoading(false);
                     return;
                 }
@@ -74,22 +87,34 @@ export default function CropPassport() {
                 ]);
 
                 if (!profileResponse.ok || !cropsResponse.ok) {
-                    setPassportData(null);
-                    setLoading(false);
+                    if (isCurrentRequest) setPassportData(null);
                     return;
                 }
 
                 const profile = await profileResponse.json();
                 const crops = await cropsResponse.json();
-                const crop = crops.find((item) => item.passports?.length > 0) || crops[0] || null;
+                const requestedPassportCrop = requestedPassportNumber
+                    ? crops.find((item) => item.passports?.some(
+                        (itemPassport) => String(itemPassport.passportNumber) === requestedPassportNumber
+                    ))
+                    : null;
+                const requestedCrop = requestedCropId
+                    ? crops.find((item) => String(item.id) === requestedCropId)
+                    : null;
+                const crop = requestedPassportCrop
+                    || requestedCrop
+                    || (requestedPassportNumber || requestedCropId
+                        ? null
+                        : crops.find((item) => item.passports?.length > 0) || crops[0] || null);
 
                 if (!crop) {
-                    setPassportData(null);
-                    setLoading(false);
+                    if (isCurrentRequest) setPassportData(null);
                     return;
                 }
 
-                let rawPassport = crop.passports?.[0] || null;
+                let rawPassport = requestedPassportNumber
+                    ? crop.passports?.find((itemPassport) => String(itemPassport.passportNumber) === requestedPassportNumber) || null
+                    : crop.passports?.[0] || null;
                 if (rawPassport?.id) {
                     const passportResponse = await fetch(`${API_BASE_URL}/api/crop-passports/${rawPassport.id}`, { headers });
                     if (passportResponse.ok) rawPassport = await passportResponse.json();
@@ -99,17 +124,20 @@ export default function CropPassport() {
                 const twinResponse = await fetch(`${API_BASE_URL}/api/digital-twin/${crop.id}`, { headers });
                 if (twinResponse.ok) twin = await twinResponse.json();
 
-                setPassportData({ crop, profile, rawPassport, twin });
+                if (isCurrentRequest) setPassportData({ crop, profile, rawPassport, twin });
             } catch (error) {
                 console.error(error);
-                setPassportData(null);
+                if (isCurrentRequest) setPassportData(null);
             } finally {
-                setLoading(false);
+                if (isCurrentRequest) setLoading(false);
             }
         };
 
         fetchData();
-    }, []);
+        return () => {
+            isCurrentRequest = false;
+        };
+    }, [requestedPassportNumber, requestedCropId]);
 
     const sourceCrop = passportData?.crop;
     const crop = sourceCrop ? {
@@ -149,8 +177,9 @@ export default function CropPassport() {
     }, [crop, passport]);
 
     const cropImage = useMemo(() => {
-        const name = (crop?.cropName || '').toLowerCase();
-        return cropImageMap.find(([key]) => name.includes(key))?.[1] || '/images/farmer.png';
+        const name = (crop?.cropName || '').trim().toLowerCase();
+        return localizedCropImageMap.find(([key]) => name.includes(key))?.[1]
+            || getProductImage(crop?.cropName);
     }, [crop?.cropName]);
 
     const handleVerify = async () => {
@@ -218,6 +247,9 @@ export default function CropPassport() {
     const sowingDate = formatDate(crop.sowingDate, lang);
     const actualHarvestDate = formatDate(crop.actualHarvestDate, lang);
     const expectedHarvestDate = formatDate(crop.expectedHarvestDate, lang);
+    const batchId = crop.id.length > 18
+        ? `${crop.id.slice(0, 8)}...${crop.id.slice(-7)}`
+        : crop.id;
     const cropCreatedDate = formatDate(crop.createdAt, lang);
     const twinUpdatedDate = formatDate(passportData.twin?.updatedAt, lang);
     const verified = passport?.blockchainStatus === 'VERIFIED';
@@ -349,9 +381,10 @@ export default function CropPassport() {
                     font-weight: 800;
                 }
                 .passport-hero {
-                    min-height: 286px;
+                    min-height: 300px;
                     display: grid;
-                    grid-template-columns: minmax(0, 1.08fr) minmax(290px, .92fr);
+                    grid-template-columns: minmax(280px, 1fr) minmax(0, 1.62fr);
+                    align-items: center;
                     overflow: hidden;
                     border: 1px solid var(--color-green-very-light);
                     border-radius: 22px;
@@ -363,48 +396,50 @@ export default function CropPassport() {
                     display: flex;
                     flex-direction: column;
                     justify-content: center;
-                    padding: clamp(24px, 5vw, 44px);
+                    padding: clamp(22px, 3vw, 34px);
                     min-width: 0;
+                    grid-column: 2;
+                    grid-row: 1;
                 }
                 .passport-hero-kicker {
                     display: inline-flex;
                     align-items: center;
                     gap: 7px;
                     color: var(--color-green-dark);
-                    font-size: .78rem;
+                    font-size: .82rem;
                     font-weight: 850;
                     letter-spacing: .08em;
                     text-transform: uppercase;
-                    margin-bottom: 10px;
+                    margin-bottom: 12px;
                 }
                 .passport-hero h2 {
                     margin: 0;
                     color: var(--color-green-deep);
-                    font-size: clamp(2rem, 5vw, 3.25rem);
-                    line-height: 1;
-                    letter-spacing: -.045em;
+                    font-size: clamp(2.4rem, 4.6vw, 3.5rem);
+                    line-height: 1.05;
+                    letter-spacing: -.04em;
                 }
                 .passport-hero-variety {
-                    margin: 10px 0 22px;
+                    margin: 9px 0 20px;
                     color: var(--color-green-dark);
-                    font-size: 1.05rem;
+                    font-size: 1.25rem;
                     font-weight: 650;
                 }
                 .passport-detail-grid {
                     display: grid;
                     grid-template-columns: repeat(2, minmax(0, 1fr));
-                    gap: 10px 18px;
+                    gap: 14px 20px;
                 }
                 .passport-detail {
                     display: grid;
-                    grid-template-columns: 34px minmax(0, 1fr);
+                    grid-template-columns: 38px minmax(0, 1fr);
                     align-items: center;
-                    gap: 10px;
+                    gap: 11px;
                     min-width: 0;
                 }
                 .passport-detail-icon {
-                    width: 34px;
-                    height: 34px;
+                    width: 38px;
+                    height: 38px;
                     display: grid;
                     place-items: center;
                     border-radius: 10px;
@@ -413,20 +448,25 @@ export default function CropPassport() {
                 }
                 .passport-detail-label {
                     color: var(--color-green-medium);
-                    font-size: .72rem;
+                    font-size: .85rem;
                     font-weight: 800;
-                    margin-bottom: 2px;
+                    margin-bottom: 3px;
                 }
                 .passport-detail-value {
                     color: var(--color-green-deep);
-                    font-size: .9rem;
+                    font-size: 1.05rem;
                     font-weight: 800;
+                    line-height: 1.35;
                     overflow-wrap: anywhere;
                 }
                 .passport-hero-image {
-                    min-height: 286px;
+                    height: 280px;
+                    min-height: 0;
+                    align-self: center;
                     background: var(--color-green-very-light);
                     overflow: hidden;
+                    grid-column: 1;
+                    grid-row: 1;
                 }
                 .passport-hero-image img {
                     width: 100%;
@@ -664,15 +704,19 @@ export default function CropPassport() {
                 .passport-hero, .passport-card { animation: passportFadeUp .38s ease-out both; }
                 .passport-card:nth-of-type(2) { animation-delay: .06s; }
                 @media (max-width: 860px) {
-                    .passport-hero { grid-template-columns: 1fr; }
-                    .passport-hero-image { min-height: 220px; order: -1; max-height: 260px; }
                     .passport-content-grid { grid-template-columns: 1fr; }
                     .passport-blockchain { position: static; }
+                }
+                @media (max-width: 760px) {
+                    .passport-hero { grid-template-columns: 1fr; }
+                    .passport-hero-copy { grid-column: 1; grid-row: 2; }
+                    .passport-hero-image { height: 220px; grid-column: 1; grid-row: 1; }
                 }
                 @media (max-width: 600px) {
                     .crop-passport-page { padding: 0 14px 92px; }
                     .passport-page-heading { align-items: flex-start; flex-direction: column; }
                     .passport-hero-copy { padding: 22px 18px; }
+                    .passport-hero-image { height: 200px; }
                     .passport-detail-grid { grid-template-columns: 1fr; }
                     .passport-practice-grid { grid-template-columns: 1fr; }
                     .passport-card { padding: 17px; }
@@ -720,7 +764,7 @@ export default function CropPassport() {
                             <div className="passport-detail-icon"><Leaf size={17} /></div>
                             <div>
                                 <div className="passport-detail-label">{t('cp_batch') || 'Crop ID'}</div>
-                                <div className="passport-detail-value">{crop.id}</div>
+                                <div className="passport-detail-value" title={crop.id} aria-label={`${t('cp_batch') || 'Batch ID'} ${crop.id}`}>{batchId}</div>
                             </div>
                         </div>
                         <div className="passport-detail">
@@ -747,7 +791,14 @@ export default function CropPassport() {
                     </div>
                 </div>
                 <div className="passport-hero-image">
-                    <img src={cropImage} alt={translateCropName(crop.cropName, lang)} />
+                    <img
+                        src={cropImage}
+                        alt={translateCropName(crop.cropName, lang)}
+                        onError={(event) => {
+                            event.currentTarget.onerror = null;
+                            event.currentTarget.src = '/images/farm-field.webp';
+                        }}
+                    />
                 </div>
             </section>
 

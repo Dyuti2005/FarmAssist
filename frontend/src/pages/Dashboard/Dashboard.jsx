@@ -1,16 +1,31 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Mic, ArrowRight, Sun, Leaf, ShoppingBag, ShieldCheck, ShoppingCart, Activity, MapPin, Bell, User, Plus } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { formatFarmSize } from '../../utils/farmSize.js';
-import { translateCropName, translatePersonName } from '../../utils/textTranslator.js';
+import { translateCropName } from '../../utils/textTranslator.js';
+import { useVoiceInput } from '../../hooks/useVoiceInput';
+
+const formatNotificationDate = (value, language) => {
+    if (!value) return null;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    return date.toLocaleDateString(
+        language === 'kn' ? 'kn-IN' : language === 'hi' ? 'hi-IN' : 'en-IN',
+        { day: '2-digit', month: 'short', year: 'numeric' }
+    );
+};
 
 export default function Dashboard() {
     const { t, lang } = useLanguage();
+    const navigate = useNavigate();
+    const { isListening, error: voiceError, clearError, startListening, stopListening } = useVoiceInput();
 
     const [farmerData, setFarmerData] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [notificationsOpen, setNotificationsOpen] = useState(false);
+    const notificationsRef = useRef(null);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -63,6 +78,22 @@ export default function Dashboard() {
         return () => controller.abort();
     }, []);
 
+    useEffect(() => {
+        if (!notificationsOpen) return undefined;
+        const handlePointerDown = (event) => {
+            if (!notificationsRef.current?.contains(event.target)) setNotificationsOpen(false);
+        };
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') setNotificationsOpen(false);
+        };
+        document.addEventListener('pointerdown', handlePointerDown);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('pointerdown', handlePointerDown);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [notificationsOpen]);
+
     if (loading) return (
         <div className="farmer-loading-skeleton dashboard-loading" role="status" aria-label={t('loading_dashboard')}>
             <div className="skeleton-heading" />
@@ -72,13 +103,47 @@ export default function Dashboard() {
         </div>
     );
 
-    const rawFirstName = farmerData?.profile?.user?.name ? farmerData.profile.user.name.split(' ')[0] : null;
-    const firstName = rawFirstName ? translatePersonName(rawFirstName, lang) : (t('farmer') || 'Farmer');
+    const farmerName = farmerData?.profile?.user?.name?.trim();
     const activeCrop = farmerData?.crops?.[0];
     const primaryCrop = activeCrop?.cropName ? translateCropName(activeCrop.cropName, lang) : t('crop_empty_title');
     const stageLabel = activeCrop?.status ? t(`stage_${activeCrop.status.toLowerCase()}`) || activeCrop.status : t('data_not_available');
     const farmSize = formatFarmSize(farmerData?.profile?.farmSize, t('acres') || 'acres');
+    const notificationItems = [];
+    if (farmerData?.insight) {
+        notificationItems.push({
+            id: 'farm-insight',
+            title: t('todays_insight'),
+            message: farmerData.insight
+        });
+    }
+    for (const crop of farmerData?.crops || []) {
+        const details = [];
+        if (crop.status) {
+            details.push(`${t('growth_stage')}: ${t(`stage_${crop.status.toLowerCase()}`) || crop.status}`);
+        }
+        const harvestDate = formatNotificationDate(crop.expectedHarvestDate, lang);
+        if (harvestDate) details.push(`${t('expected_harvest_date')}: ${harvestDate}`);
+        if (details.length) {
+            notificationItems.push({
+                id: `crop-${crop.id}`,
+                title: translateCropName(crop.cropName, lang),
+                message: details.join(' · ')
+            });
+        }
+        if (notificationItems.length >= 5) break;
+    }
 
+    const handleMicClick = () => {
+        if (isListening) {
+            stopListening();
+            return;
+        }
+        clearError();
+        startListening(null, lang, (transcript) => {
+            const voiceDraft = transcript.trim();
+            if (voiceDraft) navigate('/assistant', { state: { voiceDraft } });
+        });
+    };
 
     return (
         <div className="farmer-dashboard-page" style={{ width: '100%', maxWidth: '1280px', margin: '0 auto', padding: '0 24px 32px', boxSizing: 'border-box' }}>
@@ -86,19 +151,63 @@ export default function Dashboard() {
             {/* 1. HEADER */}
             <header className="farmer-dashboard-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
                 <div>
-                    <h1 style={{ color: 'var(--color-green-deep)', fontSize: '1.6rem', fontWeight: 800 }}>{t('good_morning')}, {firstName}</h1>
+                    <h1 style={{ color: 'var(--color-green-deep)', fontSize: '1.6rem', fontWeight: 800 }}>Welcome{farmerName ? `, ${farmerName}` : ''}</h1>
                     <p style={{ color: 'var(--color-green-dark)', fontSize: '0.95rem', fontWeight: 500, marginTop: '4px' }}>{t('farm_overview_subtitle')}</p>
                 </div>
                 <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    <Link to="/assistant" style={{ backgroundColor: 'var(--color-white)', padding: '10px', borderRadius: '50%', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', border: '1px solid var(--color-green-very-light)', display: 'flex' }}>
-                        <Mic color="var(--color-green-primary)" size={22} />
-                    </Link>
-                    <div style={{ backgroundColor: 'var(--color-white)', padding: '10px', borderRadius: '50%', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', border: '1px solid var(--color-green-very-light)' }}>
-                        <Bell color="var(--color-green-primary)" size={22} />
+                    <button
+                        type="button"
+                        onClick={handleMicClick}
+                        title={voiceError || (isListening ? (t('stop_listening') || 'Stop listening') : (t('start_voice_input') || 'Start voice input'))}
+                        aria-label={voiceError || (isListening ? (t('stop_listening') || 'Stop listening') : (t('start_voice_input') || 'Start voice input'))}
+                        aria-pressed={isListening}
+                        style={{ backgroundColor: 'var(--color-white)', padding: '10px', borderRadius: '50%', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', border: '1px solid var(--color-green-very-light)', display: 'flex', cursor: 'pointer' }}
+                    >
+                        <Mic color={isListening ? '#f44336' : 'var(--color-green-primary)'} size={22} />
+                    </button>
+                    <div ref={notificationsRef} style={{ position: 'relative' }}>
+                        <button
+                            type="button"
+                            onClick={() => setNotificationsOpen((open) => !open)}
+                            title={t('dashboard_notifications')}
+                            aria-label={t('dashboard_notifications')}
+                            aria-expanded={notificationsOpen}
+                            aria-controls="farmer-notifications-panel"
+                            style={{ backgroundColor: 'var(--color-white)', padding: '10px', borderRadius: '50%', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', border: '1px solid var(--color-green-very-light)', display: 'flex', cursor: 'pointer' }}
+                        >
+                            <Bell color="var(--color-green-primary)" size={22} />
+                        </button>
+                        {notificationsOpen && (
+                            <section
+                                id="farmer-notifications-panel"
+                                role="region"
+                                aria-label={t('dashboard_notifications')}
+                                style={{ position: 'absolute', top: 'calc(100% + 10px)', right: 0, zIndex: 110, width: 'min(340px, calc(100vw - 32px))', maxHeight: '360px', overflowY: 'auto', padding: '16px', background: 'var(--color-white)', border: '1px solid var(--color-green-very-light)', borderRadius: '16px', boxShadow: '0 12px 32px rgba(0, 60, 30, .16)' }}
+                            >
+                                <h2 style={{ margin: '0 0 12px', color: 'var(--color-green-deep)', fontSize: '1rem' }}>
+                                    {t('dashboard_notifications')}
+                                </h2>
+                                {notificationItems.length ? notificationItems.map((item) => (
+                                    <article key={item.id} style={{ padding: '10px 0', borderTop: '1px solid var(--color-green-very-light)' }}>
+                                        <h3 style={{ margin: '0 0 4px', color: 'var(--color-green-deep)', fontSize: '.9rem' }}>{item.title}</h3>
+                                        <p style={{ margin: 0, color: 'var(--color-green-dark)', fontSize: '.85rem', lineHeight: 1.45 }}>{item.message}</p>
+                                    </article>
+                                )) : (
+                                    <p style={{ margin: 0, color: 'var(--color-green-dark)', fontSize: '.9rem' }}>
+                                        {t('no_farm_notifications')}
+                                    </p>
+                                )}
+                            </section>
+                        )}
                     </div>
-                    <div style={{ backgroundColor: 'var(--color-white)', padding: '10px', borderRadius: '50%', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', border: '1px solid var(--color-green-very-light)' }}>
+                    <Link
+                        to="/profile"
+                        title={t('profile_nav')}
+                        aria-label={t('profile_nav')}
+                        style={{ backgroundColor: 'var(--color-white)', padding: '10px', borderRadius: '50%', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', border: '1px solid var(--color-green-very-light)', display: 'flex' }}
+                    >
                         <User color="var(--color-green-primary)" size={22} />
-                    </div>
+                    </Link>
                 </div>
             </header>
 

@@ -11,6 +11,7 @@ import {
     validateLocationText
 } from '../../services/voice/speechService';
 import { API_BASE_URL } from '../../services/apiConfig.js';
+import { signInWithGoogle } from '../../services/firebaseAuth.js';
 
 // --- INLINE SVGs FOR LOGIN/REGISTER REDESIGN ---
 const FarmerLandscapeSVG = () => (
@@ -206,6 +207,10 @@ export default function Auth({ defaultView = "login" }) {
     const [voiceWizardVisible, setVoiceWizardVisible] = useState(false);
     const [apiNotice, setApiNotice] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [pendingGoogleUser, setPendingGoogleUser] = useState(null);
+    const [googleRolePrompt, setGoogleRolePrompt] = useState(false);
+    const [googleLinkPrompt, setGoogleLinkPrompt] = useState(false);
+    const hasSelectedRole = ['farmer', 'buyer'].includes((searchParams.get('role') || '').toLowerCase());
 
     // Clear stale form values whenever opening Auth or switching between Farmer/Buyer or routes
     useEffect(() => {
@@ -215,6 +220,9 @@ export default function Auth({ defaultView = "login" }) {
         setUnconfirmedVoice({});
         setApiNotice(null);
         setVoiceWizardVisible(false);
+        setPendingGoogleUser(null);
+        setGoogleRolePrompt(false);
+        setGoogleLinkPrompt(false);
     }, [defaultView, role, routeLocation.key]);
 
     const switchView = (nextView) => {
@@ -224,6 +232,9 @@ export default function Auth({ defaultView = "login" }) {
         setUnconfirmedVoice({});
         setApiNotice(null);
         setVoiceWizardVisible(false);
+        setPendingGoogleUser(null);
+        setGoogleRolePrompt(false);
+        setGoogleLinkPrompt(false);
     };
 
     const handleValidation = () => {
@@ -299,6 +310,111 @@ export default function Auth({ defaultView = "login" }) {
         }
     };
 
+    const completeGoogleLogin = async (firebaseUser, selectedRole, existingCredentials) => {
+        const idToken = await firebaseUser.getIdToken();
+        const requestBody = {
+            idToken,
+            role: selectedRole,
+            language: lang
+        };
+        if (existingCredentials) {
+            requestBody.phone = existingCredentials.phone;
+            requestBody.password = existingCredentials.password;
+        }
+        const response = await fetch(`${API_BASE_URL}/api/auth/google`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(requestBody)
+        });
+        const data = await response.json();
+
+        if (response.status === 409 && data.code === 'ROLE_REQUIRED') {
+            setPendingGoogleUser(firebaseUser);
+            setGoogleRolePrompt(true);
+            return;
+        }
+        if (response.status === 409 && data.code === 'ACCOUNT_LINK_REQUIRED') {
+            setPendingGoogleUser(firebaseUser);
+            setGoogleLinkPrompt(true);
+            setApiNotice({ type: 'info', message: data.message });
+            return;
+        }
+        if (!response.ok) {
+            throw new Error(data.message || 'Google sign-in failed');
+        }
+
+        const authenticatedRole = data.role?.toLowerCase();
+        if (!data.token || !['buyer', 'farmer'].includes(authenticatedRole)) {
+            throw new Error('Google sign-in response did not include a valid session.');
+        }
+        localStorage.setItem('fc_auth', 'true');
+        localStorage.setItem('fc_token', data.token);
+        localStorage.setItem('fc_role', authenticatedRole);
+        navigate(authenticatedRole === 'buyer' ? '/buyer-dashboard' : '/dashboard', { replace: true });
+    };
+
+    const handleGoogleLogin = async () => {
+        if (isSubmitting) return;
+        setApiNotice(null);
+        setGoogleRolePrompt(false);
+        setGoogleLinkPrompt(false);
+        setPendingGoogleUser(null);
+        setIsSubmitting(true);
+        try {
+            const credential = await signInWithGoogle();
+            await completeGoogleLogin(credential.user, hasSelectedRole ? role.toUpperCase() : undefined);
+        } catch (error) {
+            const message = error.code === 'auth/popup-closed-by-user'
+                ? 'Google sign-in was cancelled.'
+                : error.code === 'auth/account-exists-with-different-credential'
+                    ? 'An account with this email uses another sign-in method. Sign in with that method first.'
+                    : error.message || 'Google sign-in failed';
+            setApiNotice({ type: 'error', message });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const handleGoogleRoleSelect = async (selectedRole) => {
+        if (!pendingGoogleUser || isSubmitting) return;
+        setIsSubmitting(true);
+        setApiNotice(null);
+        try {
+            await completeGoogleLogin(pendingGoogleUser, selectedRole);
+        } catch (error) {
+            setApiNotice({ type: 'error', message: error.message || 'Google sign-in failed' });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const handleGoogleAccountLink = async () => {
+        if (!pendingGoogleUser || isSubmitting) return;
+        const validation = handleValidation();
+        if (!validation.isValid) return;
+        if (unconfirmedVoice.mobile || unconfirmedVoice.password) {
+            setApiNotice({
+                type: 'warning',
+                message: 'Confirm the recognized phone number and password before linking accounts.'
+            });
+            return;
+        }
+
+        setIsSubmitting(true);
+        setApiNotice(null);
+        try {
+            await completeGoogleLogin(
+                pendingGoogleUser,
+                hasSelectedRole ? role.toUpperCase() : undefined,
+                { phone: validation.normalizedPhone, password: formData.password }
+            );
+        } catch (error) {
+            setApiNotice({ type: 'error', message: error.message || 'Unable to verify the existing account' });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
     const handleRegister = async (e) => {
         e.preventDefault();
         if (isSubmitting) return;
@@ -358,8 +474,7 @@ export default function Auth({ defaultView = "login" }) {
 
     const voiceSteps = view === 'login'
         ? [
-            { promptKey: 'tts_ask_mobile', fieldType: 'phone', onFill: (val) => updateForm('mobile', val) },
-            { promptKey: 'tts_ask_password', fieldType: 'password', onFill: (val) => updateForm('password', val) }
+            { promptKey: 'tts_ask_mobile', fieldType: 'phone', onFill: (val) => updateForm('mobile', val) }
         ]
         : [
             { promptKey: 'tts_ask_name', fieldType: 'name', onFill: (val) => updateForm('name', val) },
@@ -428,7 +543,7 @@ export default function Auth({ defaultView = "login" }) {
                     )}
 
                     {view === 'login' ? (
-                        <InputWrapper inputId={`fc-${role}-login-password`} inputName={`fc_${role}_login_password`} label={t('password')} field="password" voiceType="password" requireVoiceConfirm={true} onVoiceConfirmChange={handleVoiceConfirmChange} placeholder={t('enter_login_password')} isPassword={true} value={formData.password} onChange={updateForm} onFieldError={setFieldError} error={errors.password} />
+                        <InputWrapper inputId={`fc-${role}-login-password`} inputName={`fc_${role}_login_password`} label={t('password')} field="password" placeholder={t('enter_login_password')} isPassword={true} value={formData.password} onChange={updateForm} error={errors.password} />
                     ) : (
                         <InputWrapper inputId={`fc-${role}-register-password`} inputName={`fc_${role}_register_password`} label={t('password')} field="password" placeholder={t('enter_password')} isPassword={true} value={formData.password} onChange={updateForm} error={errors.password} />
                     )}
@@ -466,6 +581,50 @@ export default function Auth({ defaultView = "login" }) {
                         {view === 'login' ? t('login_btn') : (role === 'farmer' ? t('create_profile_btn') : t('buyer_new'))}
                     </motion.button>
                 </form>
+
+                {view === 'login' && (
+                    <div style={{ width: '100%', marginTop: '12px' }}>
+                        <button
+                            type="button"
+                            onClick={handleGoogleLogin}
+                            disabled={isSubmitting}
+                            style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', backgroundColor: 'var(--color-white)', padding: '15px', borderRadius: '14px', border: '2px solid var(--color-green-light)', cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: isSubmitting ? 0.7 : 1, color: 'var(--color-green-deep)', fontSize: '1rem', fontWeight: 700 }}
+                        >
+                            <span aria-hidden="true" style={{ fontSize: '1.2rem', fontWeight: 900, color: '#4285F4' }}>G</span>
+                            Continue with Google
+                        </button>
+                        {googleRolePrompt && (
+                            <div style={{ marginTop: '14px', textAlign: 'center' }}>
+                                <div style={{ marginBottom: '10px', color: 'var(--color-green-dark)', fontWeight: 600 }}>
+                                    Choose your account type to finish registration.
+                                </div>
+                                <div style={{ display: 'flex', gap: '12px' }}>
+                                    {['FARMER', 'BUYER'].map((selectedRole) => (
+                                        <button
+                                            key={selectedRole}
+                                            type="button"
+                                            disabled={isSubmitting}
+                                            onClick={() => handleGoogleRoleSelect(selectedRole)}
+                                            style={{ flex: 1, padding: '12px', borderRadius: '12px', border: '1px solid var(--color-green-primary)', backgroundColor: 'var(--color-white)', color: 'var(--color-green-deep)', fontWeight: 700, cursor: isSubmitting ? 'not-allowed' : 'pointer' }}
+                                        >
+                                            {selectedRole === 'FARMER' ? (t('farmer') || 'Farmer') : (t('buyer') || 'Buyer')}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        {googleLinkPrompt && (
+                            <button
+                                type="button"
+                                disabled={isSubmitting}
+                                onClick={handleGoogleAccountLink}
+                                style={{ width: '100%', marginTop: '12px', padding: '13px', borderRadius: '12px', border: '1px solid var(--color-green-primary)', backgroundColor: 'var(--color-green-very-light)', color: 'var(--color-green-deep)', fontWeight: 700, cursor: isSubmitting ? 'not-allowed' : 'pointer' }}
+                            >
+                                Verify existing account &amp; link Google
+                            </button>
+                        )}
+                    </div>
+                )}
 
                 {/* Compact Voice Section with OR separator */}
                 <div style={{ width: '100%', marginTop: '32px', textAlign: 'center' }}>

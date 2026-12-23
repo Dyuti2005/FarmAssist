@@ -1,5 +1,5 @@
 const prisma = require('../config/db');
-const { askTwinAI, askBuyerAI, LEGACY_ERROR_REPLIES } = require('../services/aiService');
+const { askTwinAI, askBuyerAI, translateChatMessages, LEGACY_ERROR_REPLIES } = require('../services/aiService');
 const { generateInsights } = require('../services/farmIntelligenceEngine');
 
 const SUPPORTED_LANGUAGES = ['en', 'kn', 'hi'];
@@ -420,14 +420,48 @@ async function buildBuyerContext(userId, language) {
     };
 }
 
-async function generateAssistantReply({ role, userId, message, language, previousMessages = [] }) {
+async function buildAssistantContext({ role, userId, language }) {
     if (role === 'BUYER') {
-        const buyerContext = await buildBuyerContext(userId, language);
-        return askBuyerAI(message, buyerContext, previousMessages);
+        return buildBuyerContext(userId, language);
     }
 
-    const farmerContext = await buildFarmerContext(userId, language);
-    return askTwinAI(message, farmerContext, previousMessages);
+    return buildFarmerContext(userId, language);
+}
+
+async function generateAssistantReply({ role, userId, message, language, previousMessages = [], contextData }) {
+    const context = contextData || await buildAssistantContext({ role, userId, language });
+    if (role === 'BUYER') {
+        return askBuyerAI(message, context, previousMessages);
+    }
+
+    return askTwinAI(message, context, previousMessages);
+}
+
+async function syncConversationLanguage(conversation, language) {
+    const messages = await prisma.chatMessage.findMany({
+        where: { conversationId: conversation.id },
+        orderBy: { createdAt: 'asc' }
+    });
+    const visibleMessages = messages.filter((message) => !LEGACY_ERROR_REPLIES.has(message.content));
+    if (conversation.language === language) {
+        return { conversation, messages: visibleMessages };
+    }
+
+    const translatedMessages = await translateChatMessages(visibleMessages, language);
+    const operations = translatedMessages.map((message) => prisma.chatMessage.update({
+        where: { id: message.id },
+        data: { content: message.content }
+    }));
+    operations.push(prisma.conversation.update({
+        where: { id: conversation.id },
+        data: { language }
+    }));
+
+    const results = await prisma.$transaction(operations);
+    return {
+        conversation: results[results.length - 1],
+        messages: results.slice(0, -1)
+    };
 }
 
 exports.chat = async (req, res) => {
@@ -518,9 +552,10 @@ exports.updateConversationLanguage = async (req, res) => {
         const conv = await prisma.conversation.findFirst({ where: { id, userId: req.user.userId } });
         if (!conv) return res.status(404).json({ success: false, message: 'Conversation not found.' });
 
-        const updated = await prisma.conversation.update({ where: { id }, data: { language } });
-        res.json({ success: true, message: 'Language updated successfully.', conversation: updated });
+        const { conversation: updated, messages } = await syncConversationLanguage(conv, language);
+        res.json({ success: true, message: 'Language updated successfully.', conversation: updated, messages });
     } catch (e) {
+        console.error('Conversation language update error:', e.message);
         res.status(500).json({ success: false, message: 'Failed to update conversation language.' });
     }
 };
@@ -548,33 +583,41 @@ exports.addMessage = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Empty message.' });
         }
 
-        const [conv, recentDesc] = await Promise.all([
-            prisma.conversation.findFirst({ where: { id, userId } }),
-            prisma.chatMessage.findMany({
-                where: { conversationId: id },
-                orderBy: { createdAt: 'desc' },
-                take: 10
-            })
-        ]);
+        let conv = await prisma.conversation.findFirst({ where: { id, userId } });
 
         if (!conv) return res.status(404).json({ success: false, message: 'Conversation not found.' });
 
         const requestedLang = SUPPORTED_LANGUAGES.includes(language) ? language : null;
         const activeLanguage = requestedLang || normalizeLanguage(conv.language, 'en');
+        if (activeLanguage !== conv.language) {
+            const synced = await syncConversationLanguage(conv, activeLanguage);
+            conv = synced.conversation;
+        }
+
+        const recentDesc = await prisma.chatMessage.findMany({
+            where: { conversationId: id },
+            orderBy: { createdAt: 'desc' },
+            take: 10
+        });
         const previousMessages = recentDesc.reverse();
 
         const trimmedMessage = message.trim();
+        const [[localizedMessage], contextData] = await Promise.all([
+            translateChatMessages([{ content: trimmedMessage }], activeLanguage),
+            buildAssistantContext({ role, userId, language: activeLanguage })
+        ]);
         const aiResponse = await generateAssistantReply({
             role,
             userId,
-            message: trimmedMessage,
+            message: localizedMessage.content,
             language: activeLanguage,
-            previousMessages
+            previousMessages,
+            contextData
         });
 
         const [savedUserMsg, savedAiMsg] = await prisma.$transaction([
             prisma.chatMessage.create({
-                data: { conversationId: id, sender: 'USER', content: trimmedMessage }
+                data: { conversationId: id, sender: 'USER', content: localizedMessage.content }
             }),
             prisma.chatMessage.create({
                 data: { conversationId: id, sender: 'ASSISTANT', content: aiResponse }
@@ -583,7 +626,7 @@ exports.addMessage = async (req, res) => {
                 where: { id },
                 data: {
                     updatedAt: new Date(),
-                    ...(requestedLang && requestedLang !== conv.language ? { language: requestedLang } : {})
+                    language: activeLanguage
                 }
             })
         ]);

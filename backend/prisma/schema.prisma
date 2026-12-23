@@ -8,22 +8,23 @@ datasource db {
 }
 
 model User {
-  id            String         @id @default(uuid())
-  name          String
-  phone         String         @unique
-  email         String?
-  passwordHash  String
-  role          Role
-  language      String         @default("en")
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  buyerProfile  BuyerProfile?
-  cartItems     CartItem[]
-  conversations Conversation[]
-  crops         Crop[]
-  farmerProfile FarmerProfile?
-  orders        Order[]
-  products      Product[]
+  id             String          @id @default(uuid())
+  name           String
+  phone          String?         @unique
+  email          String?
+  passwordHash   String?
+  firebaseUid    String?         @unique
+  role           Role
+  language       String          @default("en")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  buyerProfile   BuyerProfile?
+  cartItems      CartItem[]
+  conversations  Conversation[]
+  crops          Crop[]
+  farmerProfile  FarmerProfile?
+  orders         Order[]
+  products       Product[]
   watchlistItems WatchlistItem[]
 }
 
@@ -87,22 +88,22 @@ model CropPassport {
 }
 
 model Product {
-  id          String      @id @default(uuid())
-  farmerId    String
-  cropId      String?
-  productName String
-  quantity    Float
-  price       Float
-  unit        String
-  status      String      @default("AVAILABLE")
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  cartItems   CartItem[]
-  orders      Order[]
-  orderItems  OrderItem[]
+  id             String          @id @default(uuid())
+  farmerId       String
+  cropId         String?
+  productName    String
+  quantity       Float
+  price          Float
+  unit           String
+  status         String          @default("AVAILABLE")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  cartItems      CartItem[]
+  orders         Order[]
+  orderItems     OrderItem[]
   watchlistItems WatchlistItem[]
-  crop        Crop?       @relation(fields: [cropId], references: [id])
-  farmer      User        @relation(fields: [farmerId], references: [id])
+  crop           Crop?           @relation(fields: [cropId], references: [id])
+  farmer         User            @relation(fields: [farmerId], references: [id])
 }
 
 model DigitalTwinProfile {
@@ -219,24 +220,24 @@ model WatchlistItem {
 }
 
 model Payment {
-  id                String   @id @default(uuid())
-  orderId           String
-  intentKey         String?  @unique
-  amount            Float
-  currency          String   @default("INR")
-  status            String   @default("PENDING")
-  provider          String?  @default("RAZORPAY")
-  transactionId     String?  @unique
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  razorpayOrderId   String?  @unique
-  razorpayQrCodeId  String?  @unique
-  razorpayQrImageUrl String?
+  id                  String    @id @default(uuid())
+  orderId             String
+  intentKey           String?   @unique
+  amount              Float
+  currency            String    @default("INR")
+  status              String    @default("PENDING")
+  provider            String?   @default("RAZORPAY")
+  transactionId       String?   @unique
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  razorpayOrderId     String?   @unique
+  razorpayQrCodeId    String?   @unique
+  razorpayQrImageUrl  String?
   razorpayQrExpiresAt DateTime?
-  razorpayQrStatus  String?
+  razorpayQrStatus    String?
   activePaymentMethod String?
-  razorpaySignature String?
-  order             Order    @relation(fields: [orderId], references: [id])
+  razorpaySignature   String?
+  order               Order     @relation(fields: [orderId], references: [id])
 }
 
 model PaymentWebhookEvent {

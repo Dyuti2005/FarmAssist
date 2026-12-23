@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ArrowLeft, Sparkles, Send, Mic, MicOff, Bot, Volume2, Square, RotateCcw, AlertCircle } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { useSpeechSynthesis } from '../../hooks/useSpeechSynthesis';
@@ -22,9 +22,18 @@ export default function AiChatWorkspace({
     embedded = false
 }) {
     const { t } = useLanguage();
+    const location = useLocation();
+    const navigate = useNavigate();
     const [msgInput, setMsgInput] = useState('');
     const messagesEndRef = useRef(null);
     const originalInputRef = useRef('');
+
+    useEffect(() => {
+        const voiceDraft = location.state?.voiceDraft;
+        if (typeof voiceDraft !== 'string' || !voiceDraft.trim()) return;
+        setMsgInput(voiceDraft.trim());
+        navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: null });
+    }, [location.hash, location.pathname, location.search, location.state, navigate]);
 
     const {
         conversations,

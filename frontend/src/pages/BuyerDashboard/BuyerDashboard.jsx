@@ -11,7 +11,7 @@ import { getProductImage } from '../../utils/imageMapper';
 import { sanitizeProductsList } from '../../utils/dataCleaner';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { buyerDashboardSampleOrders, buyerDashboardSampleSpent, buyerDashboardSampleWatchlist } from '../../constants/buyerDashboardSamples.js';
-import { translateCropName, translatePersonName, translatePlaceName } from '../../utils/textTranslator.js';
+import { translateCropName, translatePlaceName } from '../../utils/textTranslator.js';
 import { translateUnit } from '../../utils/i18nHelpers.js';
 
 export default function BuyerDashboard() {
@@ -34,7 +34,7 @@ export default function BuyerDashboard() {
                 if (bRes.ok) {
                     const bData = await bRes.json();
                     if (bData?.buyer?.name) {
-                        setBuyerName(bData.buyer.name.split(' ')[0]);
+                        setBuyerName(bData.buyer.name.trim());
                     }
                 }
 
@@ -67,7 +67,7 @@ export default function BuyerDashboard() {
         <div style={{ paddingBottom: '40px' }}>
             {/* Greeting */}
             <div style={{ marginBottom: '40px' }}>
-                <h1 style={{ color: 'var(--color-green-deep)', fontSize: '2rem', fontWeight: 900, marginBottom: '8px', letterSpacing: '-0.02em' }}>{buyerName ? `${t('good_morning') || 'Good morning'}, ${translatePersonName(buyerName, lang)}` : (t('buyer_greeting') || 'Good morning, Buyer')}</h1>
+                <h1 style={{ color: 'var(--color-green-deep)', fontSize: '2rem', fontWeight: 900, marginBottom: '8px', letterSpacing: '-0.02em' }}>Welcome{buyerName ? `, ${buyerName}` : ''}</h1>
                 <p style={{ color: 'var(--color-green-dark)', fontSize: '1.05rem', fontWeight: 500 }}>{t('buyer_overview_subtitle')}</p>
             </div>
 

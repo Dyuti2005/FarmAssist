@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { useLanguage } from '../../context/LanguageContext';
 import { translatePersonName, translatePlaceName } from '../../utils/textTranslator.js';
+import { clearAuthSession } from '../../services/firebaseAuth.js';
 
 export default function BuyerProfile() {
     const { lang, t } = useLanguage();
@@ -126,10 +127,8 @@ export default function BuyerProfile() {
                             <p style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem', fontWeight: 500 }}>{t('logout_safe')}</p>
                         </div>
                         <button
-                            onClick={() => {
-                                localStorage.removeItem('fc_auth');
-                                localStorage.removeItem('fc_role');
-                                localStorage.removeItem('fc_token');
+                            onClick={async () => {
+                                await clearAuthSession();
                                 navigate('/role-selection', { replace: true });
                             }}
                             style={{

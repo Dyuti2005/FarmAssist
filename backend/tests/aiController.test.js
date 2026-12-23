@@ -132,6 +132,11 @@ const prismaMock = {
             const m = { id: `msg-${nextMsgId++}`, createdAt: new Date(), ...data };
             state.messages.push(m);
             return m;
+        },
+        update: async ({ where, data }) => {
+            const message = state.messages.find((item) => item.id === where.id);
+            Object.assign(message, data);
+            return message;
         }
     },
     $transaction: async (ops) => Promise.all(ops)
@@ -139,6 +144,10 @@ const prismaMock = {
 
 const aiServiceMock = {
     LEGACY_ERROR_REPLIES: new Set(['I encountered an internal error reaching the farm assistant network.']),
+    translateChatMessages: async (messages, language) => messages.map((message) => ({
+        ...message,
+        content: `${language}:${message.content}`
+    })),
     askTwinAI: async (message, contextData, previousMessages) => {
         state.lastAiCall = { type: 'FARMER', message, contextData, previousMessages };
         if (state.aiError) throw state.aiError;
@@ -199,10 +208,12 @@ test('farmer addMessage loads Digital Twin and Crop Passport context and syncs l
     assert.equal(msgRes.payload.success, true);
     assert.equal(msgRes.payload.language, 'kn');
     assert.equal(state.lastAiCall.type, 'FARMER');
+    assert.equal(state.lastAiCall.message, 'kn:ನನ್ನ ಬೆಳೆಗೆ ಎಷ್ಟು ನೀರು ಬೇಕು?');
     assert.equal(state.lastAiCall.contextData.language, 'kn');
     assert.equal(state.lastAiCall.contextData.digitalTwins[0].soilPh, 6.8);
     assert.equal(state.lastAiCall.contextData.cropPassports[0].passportNumber, 'FC-PASS-001');
     assert.equal(state.messages.length, 2);
+    assert.equal(state.messages[0].content, 'kn:ನನ್ನ ಬೆಳೆಗೆ ಎಷ್ಟು ನೀರು ಬೇಕು?');
 });
 
 test('buyer addMessage loads marketplace, cart, and order data from DB', async () => {
@@ -227,6 +238,37 @@ test('buyer addMessage loads marketplace, cart, and order data from DB', async (
     assert.equal(state.lastAiCall.contextData.marketplaceProducts[0].pricePerUnit, 25);
     assert.equal(state.lastAiCall.contextData.cartTotal, 250);
     assert.equal(state.lastAiCall.contextData.orders[0].status, 'CONFIRMED');
+});
+
+test('changing conversation language translates saved user and assistant messages', async () => {
+    const convRes = await invoke(aiController.createConversation, {
+        userId: 'farmer-1',
+        role: 'FARMER',
+        body: { title: 'History translation', language: 'en' }
+    });
+    const convId = convRes.payload.conversation.id;
+    state.messages.push(
+        { id: 'user-msg', conversationId: convId, sender: 'USER', content: 'How much water does wheat need?', createdAt: new Date() },
+        { id: 'assistant-msg', conversationId: convId, sender: 'ASSISTANT', content: 'Water it regularly.', createdAt: new Date() }
+    );
+
+    const result = await invoke(aiController.updateConversationLanguage, {
+        userId: 'farmer-1',
+        role: 'FARMER',
+        params: { id: convId },
+        body: { language: 'kn' }
+    });
+
+    assert.equal(result.statusCode, 200);
+    assert.equal(result.payload.conversation.language, 'kn');
+    assert.deepEqual(result.payload.messages.map((message) => message.content), [
+        'kn:How much water does wheat need?',
+        'kn:Water it regularly.'
+    ]);
+    assert.deepEqual(state.messages.map((message) => message.content), [
+        'kn:How much water does wheat need?',
+        'kn:Water it regularly.'
+    ]);
 });
 
 test('AI failure returns error status and does not persist fake assistant message', async () => {

@@ -2,16 +2,15 @@ import React, { useState } from 'react';
 import { User, Bell, Shield, LogOut, Globe, Moon, CreditCard } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import { clearAuthSession } from '../../services/firebaseAuth.js';
 
 export default function BuyerSettings() {
     const navigate = useNavigate();
     const { lang, setLang, t } = useLanguage();
     const [notifications, setNotifications] = useState(true);
 
-    const handleLogout = () => {
-        localStorage.removeItem('fc_auth');
-        localStorage.removeItem('fc_role');
-        localStorage.removeItem('fc_token');
+    const handleLogout = async () => {
+        await clearAuthSession();
         navigate('/role-selection', { replace: true });
     };
 
