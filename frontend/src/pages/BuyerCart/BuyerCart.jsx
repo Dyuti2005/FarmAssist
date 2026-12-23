@@ -9,7 +9,7 @@ import { translateUnit } from '../../utils/i18nHelpers';
 import { translateCropName, translatePersonName } from '../../utils/textTranslator.js';
 
 export default function BuyerCart() {
-    const { t, lang } = useLanguage();
+    const { t, lang, formatCurrency, formatNumber } = useLanguage();
     const navigate = useNavigate();
     const [cartItems, setCartItems] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -216,9 +216,9 @@ export default function BuyerCart() {
                                     const price = item.product?.price ?? item.priceAtAdd;
                                     return (
                                         <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', color: 'var(--color-green-dark)' }}>
-                                            <span>{translateCropName(item.product?.productName || item.product?.title, lang)} — {item.quantity} {translateUnit(item.product?.unit, t)}</span>
+                                            <span>{translateCropName(item.product?.productName || item.product?.title, lang)} — {formatNumber(item.quantity)} {translateUnit(item.product?.unit, t)}</span>
                                             <strong style={{ color: 'var(--color-green-deep)', whiteSpace: 'nowrap' }}>
-                                                ₹{(item.quantity * price).toFixed(2)}
+                                                {formatCurrency(item.quantity * price, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </strong>
                                         </div>
                                     );
@@ -227,7 +227,7 @@ export default function BuyerCart() {
 
                             <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--color-green-very-light)', paddingTop: '16px', marginBottom: '20px', fontWeight: 900, color: 'var(--color-green-deep)', fontSize: '1.2rem' }}>
                                 <span>{t('total_payable') || 'Total Payable'}</span>
-                                <span>₹{subtotal.toFixed(2)}</span>
+                                <span>{formatCurrency(subtotal, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                             </div>
 
                             {checkoutError && (
@@ -293,13 +293,13 @@ export default function BuyerCart() {
                                     <div>
                                         <h3 style={{ margin: '0 0 8px 0', color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800 }}>{translateCropName(item.product?.productName || item.product?.title, lang)}</h3>
                                         <div style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem', marginBottom: '4px' }}>{t('listed_by') || 'Listed by'}: {translatePersonName(item.product?.farmer, lang)}</div>
-                                        <div style={{ color: 'var(--color-green-primary)', fontWeight: 700 }}>₹{item.priceAtAdd} / {translateUnit(item.product?.unit, t)}</div>
+                                        <div style={{ color: 'var(--color-green-primary)', fontWeight: 700 }}>{formatCurrency(item.priceAtAdd)} / {translateUnit(item.product?.unit, t)}</div>
 
                                         {item.product?.status !== 'AVAILABLE' && (
                                             <div style={{ color: '#D32F2F', fontSize: '0.85rem', fontWeight: 700, marginTop: '8px' }}>{t('currently_unavailable') || 'Currently Unavailable'}</div>
                                         )}
                                         {item.product?.status === 'AVAILABLE' && item.quantity > item.product?.quantity && (
-                                            <div style={{ color: '#E65100', fontSize: '0.85rem', fontWeight: 700, marginTop: '8px' }}>{t('only_left')?.replace('{qty}', item.product?.quantity)?.replace('{unit}', translateUnit(item.product?.unit, t)) || `Only ${item.product?.quantity} ${item.product?.unit} left`}</div>
+                                            <div style={{ color: '#E65100', fontSize: '0.85rem', fontWeight: 700, marginTop: '8px' }}>{t('only_left')?.replace('{qty}', formatNumber(item.product?.quantity))?.replace('{unit}', translateUnit(item.product?.unit, t)) || `Only ${formatNumber(item.product?.quantity)} ${item.product?.unit} left`}</div>
                                         )}
                                     </div>
                                 </div>
@@ -307,11 +307,11 @@ export default function BuyerCart() {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--color-bg-lightest)', borderRadius: '12px', border: '1px solid var(--color-green-very-light)' }}>
                                         <button disabled={busyItems.has(item.id) || item.product?.status !== 'AVAILABLE'} onClick={() => updateQuantity(item.id, item.quantity, -1)} style={{ padding: '8px', border: 'none', backgroundColor: 'transparent', cursor: item.product?.status !== 'AVAILABLE' ? 'not-allowed' : 'pointer', color: 'var(--color-green-deep)', opacity: item.product?.status !== 'AVAILABLE' ? 0.4 : 1 }} aria-label={t('decrease_quantity')}><Minus size={16} /></button>
-                                        <div style={{ padding: '0 12px', fontWeight: 800, color: 'var(--color-green-deep)', opacity: item.product?.status !== 'AVAILABLE' ? 0.4 : 1 }}>{item.quantity} {translateUnit(item.product?.unit, t)}</div>
+                                        <div style={{ padding: '0 12px', fontWeight: 800, color: 'var(--color-green-deep)', opacity: item.product?.status !== 'AVAILABLE' ? 0.4 : 1 }}>{formatNumber(item.quantity)} {translateUnit(item.product?.unit, t)}</div>
                                         <button disabled={busyItems.has(item.id) || item.product?.status !== 'AVAILABLE' || item.quantity >= item.product?.quantity} onClick={() => updateQuantity(item.id, item.quantity, 1)} style={{ padding: '8px', border: 'none', backgroundColor: 'transparent', cursor: (item.product?.status !== 'AVAILABLE' || item.quantity >= item.product?.quantity) ? 'not-allowed' : 'pointer', color: 'var(--color-green-deep)', opacity: (item.product?.status !== 'AVAILABLE' || item.quantity >= item.product?.quantity) ? 0.4 : 1 }} aria-label={t('increase_quantity')}><Plus size={16} /></button>
                                     </div>
                                     <div style={{ fontSize: '1.2rem', fontWeight: 900, color: 'var(--color-green-deep)', minWidth: '100px', textAlign: 'right' }}>
-                                        ₹{item.subtotal}
+                                        {formatCurrency(item.subtotal)}
                                     </div>
                                     <button disabled={busyItems.has(item.id)} onClick={() => removeItem(item.id)} style={{ padding: '8px', backgroundColor: '#FFEBEE', color: '#D32F2F', border: 'none', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: busyItems.has(item.id) ? 0.5 : 1 }} title={t('remove_item')} aria-label={t('remove_item')}>
                                         <Trash2 size={18} />
@@ -326,15 +326,15 @@ export default function BuyerCart() {
                         <h3 style={{ color: 'var(--color-green-deep)', fontSize: '1.25rem', fontWeight: 800, margin: '0 0 24px 0' }}>{t('order_summary') || 'Order Summary'}</h3>
 
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px', color: 'var(--color-green-dark)', fontWeight: 600 }}>
-                            <span>{t('subtotal') || 'Subtotal'} ({cartItems.length} {t('items') || 'items'})</span>
-                            <span>₹{subtotal}</span>
+                            <span>{t('subtotal') || 'Subtotal'} ({formatNumber(cartItems.length)} {t('items') || 'items'})</span>
+                            <span>{formatCurrency(subtotal)}</span>
                         </div>
 
                         <div style={{ borderTop: '1px solid var(--color-green-very-light)', margin: '24px 0' }}></div>
 
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '32px', color: 'var(--color-green-deep)', fontWeight: 900, fontSize: '1.4rem' }}>
                             <span>{t('total_estimate') || 'Total Estimate'}</span>
-                            <span>₹{subtotal}</span>
+                            <span>{formatCurrency(subtotal)}</span>
                         </div>
 
                         <button

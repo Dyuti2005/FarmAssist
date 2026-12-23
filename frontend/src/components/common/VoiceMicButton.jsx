@@ -28,7 +28,7 @@ export function useVoiceField({
     requireConfirmation = false,
     onConfirmationChange = null
 }) {
-    const { lang, t } = useLanguage();
+    const { lang, t, formatNumber } = useLanguage();
     const { isListening, status, error, clearError, startListening, stopListening } = useVoiceInput();
     const [liveText, setLiveText] = useState('');
     const [pendingReview, setPendingReview] = useState(null);
@@ -77,7 +77,7 @@ export function useVoiceField({
                             raw,
                             value: parsed.normalizedPhone,
                             isError: false,
-                            message: `${t('recognised_label') || 'Recognised'}: ${parsed.normalizedPhone} (${t('digits_detected') || 'Extracted digits'}: 10/10)`
+                            message: `${t('recognised_label') || 'Recognised'}: ${parsed.normalizedPhone} (${t('digits_detected') || 'Extracted digits'}: ${formatNumber(10)}/${formatNumber(10)})`
                         });
                     } else {
                         // Never guess missing or unclear digits; ask user to repeat
@@ -95,7 +95,7 @@ export function useVoiceField({
                             raw,
                             value: '',
                             isError: true,
-                            message: `${t('heard_text') || 'Heard speech'}: "${raw}" (${parsed.digits || '0'} · ${parsed.digitCount}/10) — ${msg}`
+                            message: `${t('heard_text') || 'Heard speech'}: "${raw}" (${parsed.digits || '0'} · ${formatNumber(parsed.digitCount)}/${formatNumber(10)}) — ${msg}`
                         });
                     }
                     return;

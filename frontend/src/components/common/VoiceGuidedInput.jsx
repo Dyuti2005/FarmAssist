@@ -29,7 +29,7 @@ function inferFieldType(step) {
 }
 
 export default function VoiceGuidedInput({ steps, onComplete, onCancel }) {
-    const { lang, t } = useLanguage();
+    const { lang, t, formatNumber } = useLanguage();
     const [currentStepIndex, setCurrentStepIndex] = useState(0);
     const [liveTranscript, setLiveTranscript] = useState('');
     const [capturedTranscript, setCapturedTranscript] = useState('');
@@ -308,7 +308,7 @@ export default function VoiceGuidedInput({ steps, onComplete, onCancel }) {
                     {t(activeStep.promptKey)}
                 </h2>
                 <p style={{ color: 'var(--color-green-medium)', margin: 0 }}>
-                    {currentStepIndex + 1} / {steps.length}
+                    {formatNumber(currentStepIndex + 1)} / {formatNumber(steps.length)}
                 </p>
             </div>
 
@@ -361,7 +361,7 @@ export default function VoiceGuidedInput({ steps, onComplete, onCancel }) {
                     "{liveTranscript}"
                     {fieldType === 'phone' && (
                         <div style={{ marginTop: '6px', fontStyle: 'normal', fontWeight: 700, color: 'var(--color-green-deep)', fontSize: '0.9rem' }}>
-                            {t('digits_detected') || 'Extracted digits'}: {parseSpokenPhoneNumber(liveTranscript).digits || '—'} ({parseSpokenPhoneNumber(liveTranscript).digitCount}/10)
+                            {t('digits_detected') || 'Extracted digits'}: {parseSpokenPhoneNumber(liveTranscript).digits || '—'} ({formatNumber(parseSpokenPhoneNumber(liveTranscript).digitCount)}/{formatNumber(10)})
                         </div>
                     )}
                 </div>
@@ -428,7 +428,7 @@ export default function VoiceGuidedInput({ steps, onComplete, onCancel }) {
 
                     {fieldType === 'phone' && (
                         <div style={{ fontSize: '0.82rem', fontWeight: 700, marginBottom: '10px', color: phoneStatus?.isValid ? 'var(--color-green-primary)' : 'var(--color-green-medium)' }}>
-                            {t('digits_detected') || 'Extracted digits'}: {editableValue.length}/10
+                            {t('digits_detected') || 'Extracted digits'}: {formatNumber(editableValue.length)}/{formatNumber(10)}
                         </div>
                     )}
 

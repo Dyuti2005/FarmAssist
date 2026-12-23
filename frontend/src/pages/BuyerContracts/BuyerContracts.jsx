@@ -6,7 +6,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
 export default function BuyerContracts() {
-    const { t, lang } = useLanguage();
+    const { t, lang, formatMetric, formatDigits, formatDate } = useLanguage();
     const [selectedContract, setSelectedContract] = useState(null);
 
     // STATIC STATE: Replace with real API data when backend supports /api/contracts
@@ -219,20 +219,20 @@ export default function BuyerContracts() {
                         </div>
                         <div style={{ backgroundColor: 'var(--color-bg-lightest)', padding: '20px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)' }}>
                             <div style={{ color: 'var(--color-green-medium)', fontSize: '0.9rem', fontWeight: 600, marginBottom: '8px' }}>{t('commitment') || 'Commitment'}</div>
-                            <div style={{ color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800, marginBottom: '4px' }}>{selectedContract.quantity.replace(/\bQuintals?\b/i, t('quintal') || 'Quintal')}</div>
-                            <div style={{ color: 'var(--color-green-dark)', fontSize: '0.95rem', fontWeight: 600 }}>{t('period') || 'Period'}: {selectedContract.startDate} {t('to') || 'to'} {selectedContract.endDate}</div>
+                            <div style={{ color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800, marginBottom: '4px' }}>{formatMetric(selectedContract.quantity.replace(/\bQuintals?\b/i, t('quintal') || 'Quintal'))}</div>
+                            <div style={{ color: 'var(--color-green-dark)', fontSize: '0.95rem', fontWeight: 600 }}>{t('period') || 'Period'}: {formatDate(selectedContract.startDate)} {t('to') || 'to'} {formatDate(selectedContract.endDate)}</div>
                         </div>
                         <div style={{ backgroundColor: 'var(--color-bg-lightest)', padding: '20px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)' }}>
                             <div style={{ color: 'var(--color-green-medium)', fontSize: '0.9rem', fontWeight: 600, marginBottom: '8px' }}>{t('financials') || 'Financials'}</div>
-                            <div style={{ color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800, marginBottom: '4px' }}>{selectedContract.totalValue}</div>
-                            <div style={{ color: 'var(--color-green-dark)', fontSize: '0.95rem', fontWeight: 600 }}>{selectedContract.pricePerUnit} / {t('quintal') || 'Quintal'}</div>
+                            <div style={{ color: 'var(--color-green-deep)', fontSize: '1.2rem', fontWeight: 800, marginBottom: '4px' }}>{formatMetric(selectedContract.totalValue)}</div>
+                            <div style={{ color: 'var(--color-green-dark)', fontSize: '0.95rem', fontWeight: 600 }}>{formatMetric(selectedContract.pricePerUnit)} / {t('quintal') || 'Quintal'}</div>
                         </div>
                     </div>
 
                     <div style={{ padding: '24px', backgroundColor: 'var(--color-white)', border: '1px solid var(--color-green-very-light)', borderRadius: '16px', boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.01)' }}>
                         <h3 style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800, marginBottom: '12px' }}>{t('terms_conditions') || 'Terms & Conditions'}</h3>
                         <p style={{ color: 'var(--color-green-dark)', lineHeight: 1.6, fontSize: '1rem', fontWeight: 500 }}>
-                            {selectedContract.terms}
+                            {formatDigits(selectedContract.terms)}
                         </p>
                     </div>
 
@@ -283,7 +283,7 @@ export default function BuyerContracts() {
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', backgroundColor: 'var(--color-bg-lightest)', padding: '20px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)' }}>
                                 <div>
                                     <div style={{ color: 'var(--color-green-medium)', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>{t('target_quantity') || 'Target Quantity'}</div>
-                                    <div style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800 }}>{contract.quantity.replace(/\bQuintals?\b/i, t('quintal') || 'Quintal')}</div>
+                                    <div style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800 }}>{formatMetric(contract.quantity.replace(/\bQuintals?\b/i, t('quintal') || 'Quintal'))}</div>
                                 </div>
                                 <div>
                                     <div style={{ color: 'var(--color-green-medium)', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>{t('partner_farmer') || 'Partner Farmer'}</div>
@@ -295,7 +295,7 @@ export default function BuyerContracts() {
                                 </div>
                                 <div>
                                     <div style={{ color: 'var(--color-green-medium)', fontSize: '0.85rem', fontWeight: 600, marginBottom: '4px' }}>{t('period') || 'Period'}</div>
-                                    <div style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}><Calendar size={16} color="var(--color-green-primary)" /> {contract.startDate}</div>
+                                    <div style={{ color: 'var(--color-green-deep)', fontSize: '1.1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}><Calendar size={16} color="var(--color-green-primary)" /> {formatDate(contract.startDate)}</div>
                                 </div>
                             </div>
                         </div>

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 
 export default function Buy() {
-    const { t } = useLanguage();
+    const { t, formatMetric } = useLanguage();
     const [search, setSearch] = useState('');
     const [activeFilter, setActiveFilter] = useState('All');
 
@@ -275,7 +275,7 @@ export default function Buy() {
 
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
                             <div style={{ color: 'var(--color-green-deep)', fontWeight: 900, fontSize: '1.25rem' }}>
-                                {item.price}
+                                {formatMetric(item.price)}
                             </div>
                             <a
                                 href={item.link}

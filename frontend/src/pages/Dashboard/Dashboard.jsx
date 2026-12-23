@@ -6,19 +6,20 @@ import { API_BASE_URL } from '../../services/apiConfig.js';
 import { formatFarmSize } from '../../utils/farmSize.js';
 import { translateCropName } from '../../utils/textTranslator.js';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
+import { getDateLocale } from '../../utils/i18nHelpers';
 
 const formatNotificationDate = (value, language) => {
     if (!value) return null;
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return null;
     return date.toLocaleDateString(
-        language === 'kn' ? 'kn-IN' : language === 'hi' ? 'hi-IN' : 'en-IN',
+        getDateLocale(language),
         { day: '2-digit', month: 'short', year: 'numeric' }
     );
 };
 
 export default function Dashboard() {
-    const { t, lang } = useLanguage();
+    const { t, lang, formatNumber, formatMetric, formatDigits } = useLanguage();
     const navigate = useNavigate();
     const { isListening, error: voiceError, clearError, startListening, stopListening } = useVoiceInput();
 
@@ -107,7 +108,7 @@ export default function Dashboard() {
     const activeCrop = farmerData?.crops?.[0];
     const primaryCrop = activeCrop?.cropName ? translateCropName(activeCrop.cropName, lang) : t('crop_empty_title');
     const stageLabel = activeCrop?.status ? t(`stage_${activeCrop.status.toLowerCase()}`) || activeCrop.status : t('data_not_available');
-    const farmSize = formatFarmSize(farmerData?.profile?.farmSize, t('acres') || 'acres');
+    const farmSize = formatFarmSize(farmerData?.profile?.farmSize, t('acres') || 'acres', formatMetric);
     const notificationItems = [];
     if (farmerData?.insight) {
         notificationItems.push({
@@ -190,7 +191,7 @@ export default function Dashboard() {
                                 {notificationItems.length ? notificationItems.map((item) => (
                                     <article key={item.id} style={{ padding: '10px 0', borderTop: '1px solid var(--color-green-very-light)' }}>
                                         <h3 style={{ margin: '0 0 4px', color: 'var(--color-green-deep)', fontSize: '.9rem' }}>{item.title}</h3>
-                                        <p style={{ margin: 0, color: 'var(--color-green-dark)', fontSize: '.85rem', lineHeight: 1.45 }}>{item.message}</p>
+                                        <p style={{ margin: 0, color: 'var(--color-green-dark)', fontSize: '.85rem', lineHeight: 1.45 }}>{formatDigits(item.message)}</p>
                                     </article>
                                 )) : (
                                     <p style={{ margin: 0, color: 'var(--color-green-dark)', fontSize: '.9rem' }}>
@@ -236,7 +237,7 @@ export default function Dashboard() {
                 <div style={{ backgroundColor: 'var(--color-white)', padding: '16px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 2px 12px rgba(0,0,0,0.02)' }}>
                     <Sun color="var(--color-green-primary)" size={20} style={{ marginBottom: '12px' }} />
                     <div style={{ fontSize: '0.75rem', color: 'var(--color-green-medium)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{t('cultivation_area')}</div>
-                    <div style={{ fontSize: '1.05rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{activeCrop?.cultivationArea != null ? `${activeCrop.cultivationArea} ${t('acres')}` : t('data_not_available')}</div>
+                    <div style={{ fontSize: '1.05rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{activeCrop?.cultivationArea != null ? `${formatNumber(activeCrop.cultivationArea)} ${t('acres')}` : t('data_not_available')}</div>
                 </div>
                 <div style={{ backgroundColor: 'var(--color-white)', padding: '16px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 2px 12px rgba(0,0,0,0.02)' }}>
                     <ShieldCheck color="var(--color-green-primary)" size={20} style={{ marginBottom: '12px' }} />

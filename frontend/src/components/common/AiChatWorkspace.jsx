@@ -21,7 +21,7 @@ export default function AiChatWorkspace({
     placeholder,
     embedded = false
 }) {
-    const { t } = useLanguage();
+    const { t, formatDigits } = useLanguage();
     const location = useLocation();
     const navigate = useNavigate();
     const [msgInput, setMsgInput] = useState('');
@@ -193,7 +193,7 @@ export default function AiChatWorkspace({
                                     }}
                                 >
                                     <div style={{ flex: 1, fontWeight: 600, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden' }}>
-                                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.title}</span>
+                                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{formatDigits(c.title)}</span>
                                         <span style={{ fontSize: '0.65rem', padding: '2px 6px', backgroundColor: 'rgba(0,0,0,0.1)', borderRadius: '4px', flexShrink: 0 }}>
                                             {c.language ? c.language.toUpperCase() : 'EN'}
                                         </span>
@@ -284,10 +284,10 @@ export default function AiChatWorkspace({
                                                     whiteSpace: 'pre-wrap',
                                                     boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
                                                 }}>
-                                                    {msg.text}
+                                                    {formatDigits(msg.text)}
                                                 </div>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-medium)', fontSize: '0.8rem', fontWeight: 600, marginTop: '8px', padding: '0 4px' }}>
-                                                    {msg.time}
+                                                    {formatDigits(msg.time)}
                                                     {!isUser && msg.id !== 'initial-greeting' && (
                                                         <button
                                                             type="button"

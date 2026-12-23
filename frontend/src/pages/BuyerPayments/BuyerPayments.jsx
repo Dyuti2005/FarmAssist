@@ -3,7 +3,7 @@ import { CreditCard, Download, ExternalLink, Calendar, CheckCircle } from 'lucid
 import { useLanguage } from '../../context/LanguageContext';
 
 export default function BuyerPayments() {
-    const { t } = useLanguage();
+    const { t, formatMetric, formatDate } = useLanguage();
 
     // STATIC STATE: Currently no standalone /api/payments backend, using mock presentation
     const mockPayments = [
@@ -66,10 +66,10 @@ export default function BuyerPayments() {
                                     <div style={{ color: 'var(--color-green-medium)', fontSize: '0.85rem', fontWeight: 600 }}>{t('payment_ref')}: {payment.orderId}</div>
                                 </div>
                                 <div style={{ color: 'var(--color-green-dark)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <Calendar size={16} /> {payment.date}
+                                    <Calendar size={16} /> {formatDate(payment.date)}
                                 </div>
                                 <div style={{ color: 'var(--color-green-primary)', fontWeight: 900, fontSize: '1.1rem' }}>
-                                    {payment.amount}
+                                    {formatMetric(payment.amount)}
                                 </div>
                                 <div>
                                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: s.bg, color: s.color, padding: '6px 12px', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 800 }}>

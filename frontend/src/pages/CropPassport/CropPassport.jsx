@@ -20,6 +20,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { formatFarmSize } from '../../utils/farmSize.js';
 import { getProductImage } from '../../utils/imageMapper.js';
+import { getDateLocale } from '../../utils/i18nHelpers';
 import { cropProfileDefaults, farmerProfileDefaults } from '../../constants/farmerProfileDefaults.js';
 import { translateCropName, translatePlaceName } from '../../utils/textTranslator.js';
 
@@ -47,7 +48,7 @@ const formatDate = (value, lang) => {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return null;
     return date.toLocaleDateString(
-        lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN',
+        getDateLocale(lang),
         { day: '2-digit', month: 'short', year: 'numeric' }
     );
 };
@@ -58,7 +59,7 @@ const stageLabel = (status, t) => {
 };
 
 export default function CropPassport() {
-    const { t, lang } = useLanguage();
+    const { t, lang, formatMetric } = useLanguage();
     const [searchParams] = useSearchParams();
     const requestedPassportNumber = searchParams.get('passport')?.trim() || '';
     const requestedCropId = searchParams.get('crop')?.trim() || '';
@@ -158,7 +159,7 @@ export default function CropPassport() {
     const profile = {
         ...profileData,
         farmLocation: profileData.farmLocation || farmerProfileDefaults.location,
-        farmSize: formatFarmSize(profileData.farmSize || farmerProfileDefaults.farmSize, t('acres') || 'acres')
+        farmSize: formatFarmSize(profileData.farmSize || farmerProfileDefaults.farmSize, t('acres') || 'acres', formatMetric)
     };
 
     useEffect(() => {
@@ -274,7 +275,7 @@ export default function CropPassport() {
         {
             icon: Tractor,
             label: t('cultivation_area') || 'Cultivation area',
-            value: formatFarmSize(crop.cultivationArea, t('acres') || 'acres')
+            value: formatFarmSize(crop.cultivationArea, t('acres') || 'acres', formatMetric)
         },
         {
             icon: Tractor,

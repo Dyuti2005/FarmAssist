@@ -1,19 +1,15 @@
-import React, { useState } from 'react';
 import { Link, useLocation, Outlet, useNavigate } from 'react-router-dom';
 import {
     Home, ShoppingBag, ShoppingCart, FileText, Bookmark, MessageSquare,
-    CreditCard, BarChart2, Settings, Mic, Bell, User, Search, LogOut
+    CreditCard, BarChart2, Settings, Bell, User, LogOut
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { useVoiceInput } from '../hooks/useVoiceInput'; // 1. import custom hook
 import { clearAuthSession } from '../services/firebaseAuth.js';
 
 export default function BuyerLayout({ children }) {
-    const { lang, setLang, t } = useLanguage();
+    const { lang, setLang, t, formatDigits } = useLanguage();
     const location = useLocation();
     const navigate = useNavigate();
-    const { startListening, stopListening, isListening, error: voiceError, clearError } = useVoiceInput();
-    const [searchText, setSearchText] = useState('');
 
     const handleLogout = async () => {
         await clearAuthSession();
@@ -35,37 +31,9 @@ export default function BuyerLayout({ children }) {
         { icon: Settings, label: t('side_settings') || 'Settings', path: '/settings' },
     ];
 
-    const originalSearchRef = React.useRef('');
-
-    const handleMicClick = () => {
-        if (isListening) {
-            stopListening();
-        } else {
-            clearError();
-            originalSearchRef.current = searchText.trim();
-            startListening(
-                (finalTranscript, interimTranscript, combined) => {
-                    const currentStr = (combined || `${finalTranscript} ${interimTranscript}`).trim();
-                    if (currentStr) {
-                        const space = originalSearchRef.current ? ' ' : '';
-                        setSearchText(originalSearchRef.current + space + currentStr);
-                    }
-                },
-                null,
-                (completeTranscript) => {
-                    const currentStr = completeTranscript.trim();
-                    if (currentStr) {
-                        const space = originalSearchRef.current ? ' ' : '';
-                        setSearchText(originalSearchRef.current + space + currentStr);
-                    }
-                }
-            );
-        }
-    };
-
     return (
         <div style={{ minHeight: '100vh', backgroundColor: 'var(--color-bg-lightest)', display: 'flex', flexDirection: 'column' }}>
-            <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 40px', backgroundColor: 'var(--color-white)', borderBottom: '1px solid var(--color-green-very-light)', position: 'sticky', top: 0, zIndex: 50, height: '72px' }}>
+            <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '24px', padding: '16px clamp(16px, 3vw, 40px)', backgroundColor: 'var(--color-white)', borderBottom: '1px solid var(--color-green-very-light)', position: 'sticky', top: 0, zIndex: 50, height: '72px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <div style={{ padding: '8px', backgroundColor: 'var(--color-green-very-light)', borderRadius: '10px', display: 'flex' }}>
@@ -78,7 +46,14 @@ export default function BuyerLayout({ children }) {
                     </p>
                 </div>
 
-                <div style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                        <button style={{ background: 'var(--color-bg-lightest)', padding: '8px', borderRadius: '50%', border: '1px solid var(--color-green-very-light)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Bell color="var(--color-green-primary)" size={18} /></button>
+                        <Link to="/cart" style={{ background: 'var(--color-bg-lightest)', padding: '8px', borderRadius: '50%', border: '1px solid var(--color-green-very-light)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                            <ShoppingCart color="var(--color-green-primary)" size={18} />
+                        </Link>
+                        <Link to="/buyer-profile" style={{ backgroundColor: 'var(--color-green-primary)', padding: '8px', borderRadius: '50%', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(22, 138, 74, 0.2)' }}><User color="var(--color-white)" size={18} /></Link>
+                    </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <div style={{ backgroundColor: 'var(--color-bg-lightest)', borderRadius: '24px', display: 'flex', padding: '4px', border: '1px solid var(--color-green-very-light)' }}>
                             {[{ id: 'en', label: 'English' }, { id: 'kn', label: 'ಕನ್ನಡ' }, { id: 'hi', label: 'हिन्दी' }].map(l => (
@@ -94,26 +69,6 @@ export default function BuyerLayout({ children }) {
                         <button type="button" onClick={handleLogout} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 12px', border: '1px solid var(--color-green-very-light)', borderRadius: '20px', backgroundColor: 'var(--color-white)', color: 'var(--color-green-dark)', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                             <LogOut size={16} /> {t('pr_logout') || 'Log Out'}
                         </button>
-                    </div>
-                    <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--color-bg-lightest)', borderRadius: '24px', border: '1px solid var(--color-green-very-light)', padding: '4px 12px', minWidth: '250px' }}>
-                            <Search size={16} color="var(--color-green-medium)" />
-                            <input
-                                type="text"
-                                placeholder={isListening ? (t('listening') || "Listening...") : (t('search_produce') || "Search produce...")}
-                                value={searchText}
-                                onChange={(e) => setSearchText(e.target.value)}
-                                style={{ border: 'none', background: 'transparent', outline: 'none', padding: '6px 12px', flex: 1, color: 'var(--color-green-deep)' }}
-                            />
-                            <button type="button" onClick={handleMicClick} title={voiceError || (isListening ? (t('stop_listening') || 'Stop listening') : (t('start_voice_input') || 'Start voice input'))} aria-label={t('start_voice_input') || 'Start voice input'} style={{ background: isListening ? '#ffebee' : 'transparent', padding: '6px', borderRadius: '50%', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.3s' }}>
-                                <Mic color={isListening ? '#f44336' : (voiceError ? '#D32F2F' : "var(--color-green-primary)")} size={16} />
-                            </button>
-                        </div>
-                        <button style={{ background: 'var(--color-bg-lightest)', padding: '8px', borderRadius: '50%', border: '1px solid var(--color-green-very-light)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Bell color="var(--color-green-primary)" size={18} /></button>
-                        <Link to="/cart" style={{ background: 'var(--color-bg-lightest)', padding: '8px', borderRadius: '50%', border: '1px solid var(--color-green-very-light)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-                            <ShoppingCart color="var(--color-green-primary)" size={18} />
-                        </Link>
-                        <Link to="/buyer-profile" style={{ backgroundColor: 'var(--color-green-primary)', padding: '8px', borderRadius: '50%', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(22, 138, 74, 0.2)' }}><User color="var(--color-white)" size={18} /></Link>
                     </div>
                 </div>
             </header>
@@ -131,7 +86,7 @@ export default function BuyerLayout({ children }) {
                                     </div>
                                     {item.badge && (
                                         <div style={{ backgroundColor: 'var(--color-green-primary)', color: 'var(--color-white)', fontSize: '0.75rem', fontWeight: 800, padding: '2px 8px', borderRadius: '12px' }}>
-                                            {item.badge}
+                                            {formatDigits(item.badge)}
                                         </div>
                                     )}
                                 </Link>

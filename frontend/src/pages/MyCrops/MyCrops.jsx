@@ -4,6 +4,7 @@ import { ArrowLeft, CalendarDays, Droplets, Edit2, Leaf, MapPin, Plus, Sprout, T
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { translateCropName } from '../../utils/textTranslator.js';
+import { getDateLocale } from '../../utils/i18nHelpers';
 import { VoiceEnabledInput } from '../../components/common/VoiceMicButton';
 
 const emptyForm = {
@@ -32,7 +33,8 @@ const irrigationOptions = ['drip', 'sprinkler', 'furrow', 'flood', 'rainfed', 'o
 const dateValue = (value) => value ? new Date(value).toISOString().slice(0, 10) : '';
 
 export default function MyCrops() {
-    const { t, lang } = useLanguage();
+    const { t, lang, formatNumber } = useLanguage();
+    const dateLocale = getDateLocale(lang);
     const [searchParams] = useSearchParams();
     const [crops, setCrops] = useState([]);
     const [form, setForm] = useState(emptyForm);
@@ -232,10 +234,10 @@ export default function MyCrops() {
                             <div style={{ minWidth: 0, flex: 1 }}><h2 style={{ margin: 0, color: 'var(--color-green-deep)', fontSize: '1.15rem', overflowWrap: 'anywhere' }}>{translateCropName(crop.cropName, lang)}</h2><p style={{ margin: '5px 0 0', color: 'var(--color-green-dark)' }}>{crop.variety ? translateCropName(crop.variety, lang) : t('data_not_available')}</p></div>
                         </div>
                         <div style={{ display: 'grid', gap: 11, color: 'var(--color-green-dark)', fontSize: '.92rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><MapPin size={16} /> {crop.cultivationArea != null ? `${crop.cultivationArea} ${t('acres')}` : t('data_not_available')}</div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><MapPin size={16} /> {crop.cultivationArea != null ? `${formatNumber(crop.cultivationArea)} ${t('acres')}` : t('data_not_available')}</div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><Sprout size={16} /> {stageLabel(crop.status)}</div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><Droplets size={16} /> {crop.soilType ? t(`soil_${crop.soilType}`) || crop.soilType : t('data_not_available')} · {crop.irrigationMethod ? t(`irrigation_${crop.irrigationMethod}`) || crop.irrigationMethod : t('data_not_available')}</div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><CalendarDays size={16} /> {crop.sowingDate ? new Date(crop.sowingDate).toLocaleDateString(lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN') : '—'} → {crop.expectedHarvestDate ? new Date(crop.expectedHarvestDate).toLocaleDateString(lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN') : '—'}</div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><CalendarDays size={16} /> {crop.sowingDate ? new Date(crop.sowingDate).toLocaleDateString(dateLocale) : '—'} → {crop.expectedHarvestDate ? new Date(crop.expectedHarvestDate).toLocaleDateString(dateLocale) : '—'}</div>
                         </div>
                         <div className="crop-actions" style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid #edf2ee' }}>
                             <button type="button" onClick={() => beginEdit(crop)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid #cbd9ce', borderRadius: 10, padding: '9px 12px', background: '#fff', color: 'var(--color-green-deep)', fontWeight: 750, cursor: 'pointer' }}><Edit2 size={15} /> {t('edit')}</button>

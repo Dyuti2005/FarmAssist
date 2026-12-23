@@ -1,8 +1,10 @@
 const DEFAULT_FARM_SIZE_ACRES = 5;
 const FARM_SIZE_UNIT_PATTERN = /(?:acres?|hectares?|ha)\s*$/i;
 
-export const formatFarmSize = (value, acreLabel = 'acres') => {
-    const savedFarmSize = value == null ? '' : String(value).trim();
+export const formatFarmSize = (value, acreLabel = 'acres', formatNumber = (number) => number) => {
+    const savedFarmSize = value == null
+        ? ''
+        : String(value).trim().replace(/\d[\d,]*(?:\.\d+)?/g, (number) => formatNumber(number));
     const unitLabel = String(acreLabel || 'acres').trim();
 
     if (!savedFarmSize) return `${DEFAULT_FARM_SIZE_ACRES} ${unitLabel}`;

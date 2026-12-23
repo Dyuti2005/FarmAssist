@@ -3,7 +3,7 @@ import { ArrowLeft, Plus, Trash2, Edit, Package, DollarSign, MapPin, ShieldCheck
 import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { useLanguage } from '../../context/LanguageContext';
-import { getDateLocale, translateUnit } from '../../utils/i18nHelpers';
+import { translateUnit } from '../../utils/i18nHelpers';
 import { translateCropName, translatePlaceName } from '../../utils/textTranslator.js';
 
 const sampleListings = [
@@ -14,8 +14,7 @@ const sampleListings = [
 ];
 
 export default function Marketplace() {
-    const { t, lang } = useLanguage();
-    const dateLocale = getDateLocale(lang);
+    const { t, lang, formatNumber, formatCurrency } = useLanguage();
     const [products, setProducts] = useState([]);
     const [crops, setCrops] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -225,7 +224,7 @@ export default function Marketplace() {
                         </div>
                         <div>
                             <label style={{ display: 'block', color: 'var(--color-green-dark)', fontWeight: 600, marginBottom: '8px' }}>{t('price_per_selected_unit')} (₹/{translateUnit(formData.unit, t)})</label>
-                            <input type="number" required min="0.01" step="0.01" value={formData.price} onChange={e => setFormData({ ...formData, price: e.target.value })} style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--color-green-light)', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', outline: 'none' }} placeholder="23.00" />
+                            <input type="number" required min="0.01" step="0.01" value={formData.price} onChange={e => setFormData({ ...formData, price: e.target.value })} style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--color-green-light)', backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', outline: 'none' }} placeholder={formatNumber(23, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} />
                         </div>
 
                         <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '16px', marginTop: '16px' }}>
@@ -263,11 +262,11 @@ export default function Marketplace() {
                                     <div className="farmer-marketplace-sample-metrics">
                                         <div>
                                             <span>{t('available_quantity')}</span>
-                                            <strong>{listing.quantity.toLocaleString(dateLocale)} {translateUnit('kg', t)}</strong>
+                                            <strong>{formatNumber(listing.quantity)} {translateUnit('kg', t)}</strong>
                                         </div>
                                         <div>
                                             <span>{t('price_per_kg_label')}</span>
-                                            <strong>₹{listing.price} / {translateUnit('kg', t)}</strong>
+                                            <strong>{formatCurrency(listing.price)} / {translateUnit('kg', t)}</strong>
                                         </div>
                                     </div>
                                     <div className="farmer-marketplace-sample-location">
@@ -299,10 +298,10 @@ export default function Marketplace() {
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1, marginBottom: '24px' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', fontWeight: 600 }}>
-                                    <Package size={18} color="var(--color-green-medium)" /> {p.quantity} {translateUnit(p.unit, t)}
+                                    <Package size={18} color="var(--color-green-medium)" /> {formatNumber(p.quantity)} {translateUnit(p.unit, t)}
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-green-dark)', fontWeight: 600 }}>
-                                    <DollarSign size={18} color="var(--color-green-medium)" /> ₹{p.price} / {translateUnit(p.unit, t)}
+                                    <DollarSign size={18} color="var(--color-green-medium)" /> {formatCurrency(p.price)} / {translateUnit(p.unit, t)}
                                 </div>
                                 {p.crop && <div style={{ color: 'var(--color-green-dark)', fontSize: '.9rem' }}>{t('crop')} : {translateCropName(p.crop.cropName, lang)}{p.crop.variety ? ` · ${translateCropName(p.crop.variety, lang)}` : ''}</div>}
                             </div>

@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { API_BASE_URL } from '../services/apiConfig.js';
 import { useLanguage } from '../context/LanguageContext';
+import { getDateLocale } from '../utils/i18nHelpers';
 
-const formatTime = (value) => new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const formatTime = (value, lang) => new Date(value).toLocaleTimeString(getDateLocale(lang), { hour: '2-digit', minute: '2-digit' });
 
 export function useAiChat({ defaultChatTitle = 'New Conversation', newChatTitlePrefix = 'Chat' } = {}) {
     const { lang, t } = useLanguage();
@@ -45,7 +46,7 @@ export function useAiChat({ defaultChatTitle = 'New Conversation', newChatTitleP
                 id: m.id,
                 sender: m.sender.toLowerCase(),
                 text: m.content,
-                time: formatTime(m.createdAt)
+                time: formatTime(m.createdAt, lang)
             })));
         } catch (err) {
             console.error('Load conversation error:', err);
@@ -53,7 +54,7 @@ export function useAiChat({ defaultChatTitle = 'New Conversation', newChatTitleP
         } finally {
             setLoadingHistory(false);
         }
-    }, [t]);
+    }, [t, lang]);
 
     const createConversation = useCallback(async ({ title, language } = {}) => {
         const targetLang = ['en', 'kn', 'hi'].includes(language) ? language : chatLang;
@@ -97,7 +98,7 @@ export function useAiChat({ defaultChatTitle = 'New Conversation', newChatTitleP
                 id: m.id,
                 sender: m.sender.toLowerCase(),
                 text: m.content,
-                time: formatTime(m.createdAt)
+                time: formatTime(m.createdAt, nextLang)
             })));
             setConversations((prev) => prev.map((c) => (c.id === convId ? { ...c, language: nextLang } : c)));
             setLoadError(null);
@@ -155,7 +156,7 @@ export function useAiChat({ defaultChatTitle = 'New Conversation', newChatTitleP
         try {
             setLoadError(null);
             await createConversation({
-                title: `${newChatTitlePrefix} ${new Date().toLocaleDateString()}`,
+                title: `${newChatTitlePrefix} ${new Date().toLocaleDateString(getDateLocale(lang))}`,
                 language: chatLang
             });
         } catch (err) {
@@ -197,7 +198,7 @@ export function useAiChat({ defaultChatTitle = 'New Conversation', newChatTitleP
         if (!isRetry) {
             setMessages((prev) => [
                 ...prev,
-                { sender: 'user', text: textToSubmit, time: formatTime(new Date()) }
+                { sender: 'user', text: textToSubmit, time: formatTime(new Date(), lang) }
             ]);
         }
 
@@ -228,7 +229,7 @@ export function useAiChat({ defaultChatTitle = 'New Conversation', newChatTitleP
                             ...updated[index],
                             id: data.userMessageObj?.id,
                             text: data.userMessageObj?.content || updated[index].text,
-                            time: formatTime(data.userMessageObj?.createdAt || new Date())
+                            time: formatTime(data.userMessageObj?.createdAt || new Date(), lang)
                         };
                         break;
                     }
@@ -239,7 +240,7 @@ export function useAiChat({ defaultChatTitle = 'New Conversation', newChatTitleP
                         id: data.messageObj?.id,
                         sender: 'assistant',
                         text: data.reply,
-                        time: formatTime(data.messageObj?.createdAt || new Date())
+                        time: formatTime(data.messageObj?.createdAt || new Date(), lang)
                     }
                 ];
             });
@@ -262,7 +263,7 @@ export function useAiChat({ defaultChatTitle = 'New Conversation', newChatTitleP
         } finally {
             setSending(false);
         }
-    }, [sending, chatLang, createConversation, defaultChatTitle, t]);
+    }, [sending, chatLang, createConversation, defaultChatTitle, t, lang]);
 
     const retryLastMessage = useCallback(() => {
         if (!sendError?.textToRetry || sending) return;

@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { formatFarmSize } from '../../utils/farmSize.js';
+import { getDateLocale } from '../../utils/i18nHelpers';
 import { translateCropName, translatePlaceName } from '../../utils/textTranslator.js';
 
 const metricWithDemoFallback = (value, demoValue) => ({
@@ -23,7 +24,8 @@ const isLegacySeededTwin = (twin) => (
 );
 
 export default function DigitalTwin() {
-    const { t, lang } = useLanguage();
+    const { t, lang, formatNumber, formatMetric, formatDigits } = useLanguage();
+    const dateLocale = getDateLocale(lang);
     const [searchParams, setSearchParams] = useSearchParams();
     const selectedCropId = searchParams.get('cropId');
 
@@ -94,7 +96,7 @@ export default function DigitalTwin() {
     const activeCrop = dtData?.crops?.find((crop) => crop.id === dtData.cropId);
     const activeStageKey = activeCrop?.status ? `stage_${activeCrop.status.toLowerCase()}` : '';
     const primaryCrop = activeCrop?.cropName ? translateCropName(activeCrop.cropName, lang) : (t('data_not_available') || 'Data not available');
-    const farmSize = formatFarmSize(dtData?.profile?.farmSize, t('acres') || 'acres');
+    const farmSize = formatFarmSize(dtData?.profile?.farmSize, t('acres') || 'acres', formatMetric);
     const location = dtData?.profile?.farmLocation ? translatePlaceName(dtData.profile.farmLocation, lang) : t('data_not_available');
     const twin = dtData?.twin || {};
     const sensorData = isLegacySeededTwin(twin) ? {} : twin;
@@ -180,7 +182,7 @@ export default function DigitalTwin() {
                     <div style={{ padding: '10px', backgroundColor: 'var(--color-bg-lightest)', borderRadius: '50%' }}><Leaf color="var(--color-green-primary)" size={20} /></div>
                     <div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('cultivation_area')}</div>
-                        <div style={{ fontSize: '1rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{activeCrop?.cultivationArea != null ? `${activeCrop.cultivationArea} ${t('acres')}` : t('data_not_available')}</div>
+                        <div style={{ fontSize: '1rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{activeCrop?.cultivationArea != null ? `${formatNumber(activeCrop.cultivationArea)} ${t('acres')}` : t('data_not_available')}</div>
                     </div>
                 </div>
                 <div style={{ flex: 1, minWidth: '160px', backgroundColor: 'var(--color-white)', padding: '16px 20px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '16px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
@@ -189,7 +191,7 @@ export default function DigitalTwin() {
                     </div>
                     <div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('sowing_date')}</div>
-                        <div style={{ fontSize: '1rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{activeCrop?.sowingDate ? new Date(activeCrop.sowingDate).toLocaleDateString(lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN') : t('data_not_available')}</div>
+                        <div style={{ fontSize: '1rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{activeCrop?.sowingDate ? new Date(activeCrop.sowingDate).toLocaleDateString(dateLocale) : t('data_not_available')}</div>
                     </div>
                 </div>
                 <div style={{ flex: 1, minWidth: '160px', backgroundColor: 'var(--color-white)', padding: '16px 20px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '16px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
@@ -239,7 +241,7 @@ export default function DigitalTwin() {
                                 <span className="dt-glance-icon"><Sun size={20} /></span>
                                 <div className="dt-glance-copy">
                                     <h3>{t('dt_weather')}</h3>
-                                    <strong>{temperature.value} · {condition.value}</strong>
+                                    <strong>{formatMetric(temperature.value)} · {condition.value}</strong>
                                     <span className="dt-data-origin">{temperature.isDemo || condition.isDemo ? null : t('dt_weather_service')}</span>
                                 </div>
                             </div>
@@ -254,7 +256,7 @@ export default function DigitalTwin() {
                                             ['K', potassium]
                                         ].map(([label, metric]) => (
                                             <span className="dt-nutrient-chip" key={label}>
-                                                <strong>{label} {metric.value}</strong>
+                                                <strong>{label} {formatMetric(metric.value)}</strong>
                                                 <small>{metric.isDemo ? null : t('dt_recorded_data')}</small>
                                             </span>
                                         ))}
@@ -265,7 +267,7 @@ export default function DigitalTwin() {
                                 <span className="dt-glance-icon"><Bug size={20} /></span>
                                 <div className="dt-glance-copy">
                                     <h3>{t('dt_pest_risk')}</h3>
-                                    <strong>{pestRisk.value}</strong>
+                                    <strong>{formatMetric(pestRisk.value)}</strong>
                                     <span className="dt-data-origin">{pestRisk.isDemo ? null : t('dt_recorded_data')}</span>
                                 </div>
                             </div>
@@ -273,7 +275,7 @@ export default function DigitalTwin() {
                                 <span className="dt-glance-icon"><Heart size={20} /></span>
                                 <div className="dt-glance-copy">
                                     <h3>{t('dt_farm_health')}</h3>
-                                    <strong>{healthScore.value}/100</strong>
+                                    <strong>{formatMetric(`${healthScore.value}/100`)}</strong>
                                     <span className="dt-data-origin">{healthScore.isDemo ? null : t('dt_recorded_data')}</span>
                                 </div>
                             </div>
@@ -289,7 +291,7 @@ export default function DigitalTwin() {
                         <div style={{ position: 'relative', width: '180px', height: '90px', overflow: 'hidden', marginBottom: '16px' }}>
                             <div style={{ width: '180px', height: '180px', borderRadius: '50%', border: '16px solid var(--color-bg-lightest)', borderTopColor: 'var(--color-green-primary)', borderRightColor: 'var(--color-green-primary)', transform: 'rotate(-45deg)', position: 'absolute', top: 0, left: 0 }}></div>
                             <div style={{ position: 'absolute', bottom: '0', left: '50%', transform: 'translate(-50%, 0)', textAlign: 'center' }}>
-                                <div style={{ fontSize: '1rem', fontWeight: 900, color: 'var(--color-green-deep)', lineHeight: 1 }}>{healthScore.value}/100</div>
+                                <div style={{ fontSize: '1rem', fontWeight: 900, color: 'var(--color-green-deep)', lineHeight: 1 }}>{formatMetric(`${healthScore.value}/100`)}</div>
                                 <div style={{ fontSize: '0.85rem', color: 'var(--color-green-primary)', fontWeight: 700, marginTop: '2px' }}>{healthScore.isDemo ? t('dt_demo_score') : twin.healthStatus || t('dt_recorded_data')}</div>
                             </div>
                         </div>
@@ -324,9 +326,9 @@ export default function DigitalTwin() {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 18 }}>
                     {[
-                        [t('sowing_date'), activeCrop?.sowingDate ? new Date(activeCrop.sowingDate).toLocaleDateString(lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN') : t('data_not_available')],
+                        [t('sowing_date'), activeCrop?.sowingDate ? new Date(activeCrop.sowingDate).toLocaleDateString(dateLocale) : t('data_not_available')],
                         [t('growth_stage'), activeCrop ? t(`stage_${activeCrop.status.toLowerCase()}`) || activeCrop.status : t('data_not_available')],
-                        [t('expected_harvest_date'), activeCrop?.expectedHarvestDate ? new Date(activeCrop.expectedHarvestDate).toLocaleDateString(lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN') : t('data_not_available')]
+                        [t('expected_harvest_date'), activeCrop?.expectedHarvestDate ? new Date(activeCrop.expectedHarvestDate).toLocaleDateString(dateLocale) : t('data_not_available')]
                     ].map(([label, value]) => <div key={label} style={{ background: 'var(--color-bg-lightest)', borderRadius: 14, padding: 16 }}><div style={{ color: 'var(--color-green-medium)', fontSize: '.8rem', fontWeight: 700, marginBottom: 6 }}>{label}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 800 }}>{value}</div></div>)}
                 </div>
             </div>
@@ -352,14 +354,14 @@ export default function DigitalTwin() {
                                     <div className="dt-nutrient-chips">
                                         {metrics.map(([nutrient, value]) => (
                                             <span className="dt-nutrient-chip" key={nutrient}>
-                                                <strong>{nutrient} {value.value}</strong>
+                                                <strong>{nutrient} {formatMetric(value.value)}</strong>
                                                 <small>{value.isDemo ? null : t('dt_recorded_data')}</small>
                                             </span>
                                         ))}
                                     </div>
                                 ) : (
                                     <div className="dt-metric-value">
-                                        <strong>{metric.value}{unit}</strong>
+                                        <strong>{formatMetric(metric.value)}{unit}</strong>
                                         <small>{metric.isDemo ? null : t('dt_recorded_data')}</small>
                                     </div>
                                 )}
@@ -381,7 +383,7 @@ export default function DigitalTwin() {
                         {weatherMetrics.map(([label, metric]) => (
                             <div className="dt-weather-metric" key={label}>
                                 <span>{label}</span>
-                                <strong>{metric.value}</strong>
+                                <strong>{formatMetric(metric.value)}</strong>
                                 <small>{metric.isDemo ? null : t('dt_weather_service')}</small>
                             </div>
                         ))}
@@ -393,7 +395,7 @@ export default function DigitalTwin() {
                                     <div className="dt-forecast-day" key={`${day.day}-${index}`}>
                                         {day.description?.toLowerCase().includes('rain') ? <Droplets size={20} color="var(--color-green-primary)" /> : <Sun size={20} color="var(--color-green-primary)" />}
                                         <strong>{day.day}</strong>
-                                        <span>{day.temperature}</span>
+                                        <span>{formatMetric(day.temperature)}</span>
                                         <small>{day.description}</small>
                                     </div>
                                 ))}
@@ -420,7 +422,7 @@ export default function DigitalTwin() {
                                 <div key={idx} style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
                                     <CheckCircle2 color="var(--color-green-primary)" size={16} style={{ marginTop: '2px', flexShrink: 0 }} />
                                     <div style={{ fontSize: '0.85rem', color: 'var(--color-green-deep)', fontWeight: 600, lineHeight: 1.5 }}>
-                                        <span style={{ textTransform: 'capitalize', fontWeight: 800 }}>{t('dt_data_based')}:</span> {insight.message}
+                                        <span style={{ textTransform: 'capitalize', fontWeight: 800 }}>{t('dt_data_based')}:</span> {formatDigits(insight.message)}
                                     </div>
                                 </div>
                             ))

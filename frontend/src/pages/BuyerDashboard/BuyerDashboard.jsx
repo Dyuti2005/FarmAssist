@@ -15,7 +15,7 @@ import { translateCropName, translatePlaceName } from '../../utils/textTranslato
 import { translateUnit } from '../../utils/i18nHelpers.js';
 
 export default function BuyerDashboard() {
-    const { lang, setLang, t } = useLanguage();
+    const { lang, setLang, t, formatCurrency, formatNumber, formatMetric } = useLanguage();
     const { startListening, stopListening, isListening } = useVoiceInput();
     const [searchText, setSearchText] = useState('');
     const [isSidebarOpen, setSidebarOpen] = useState(true);
@@ -81,7 +81,7 @@ export default function BuyerDashboard() {
                         </div>
                     </div>
                     <div>
-                        <div style={{ fontSize: '2.4rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>{buyerDashboardSampleOrders.length}</div>
+                        <div style={{ fontSize: '2.4rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>{formatNumber(buyerDashboardSampleOrders.length)}</div>
                         <Link to="/orders" style={{ fontSize: '0.85rem', color: 'var(--color-green-primary)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             {t('view_all_orders')} <ArrowRight size={14} />
                         </Link>
@@ -96,7 +96,7 @@ export default function BuyerDashboard() {
                         </div>
                     </div>
                     <div>
-                        <div style={{ fontSize: '2.4rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>2</div>
+                        <div style={{ fontSize: '2.4rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>{formatNumber(2)}</div>
                         <Link to="/contracts" style={{ fontSize: '0.85rem', color: 'var(--color-green-primary)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             {t('view_contracts')} <ArrowRight size={14} />
                         </Link>
@@ -111,7 +111,7 @@ export default function BuyerDashboard() {
                         </div>
                     </div>
                     <div>
-                        <div style={{ fontSize: '2.4rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>{buyerDashboardSampleWatchlist.length}</div>
+                        <div style={{ fontSize: '2.4rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>{formatNumber(buyerDashboardSampleWatchlist.length)}</div>
                         <Link to="/watchlist" style={{ fontSize: '0.85rem', color: 'var(--color-green-primary)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             {t('view_watchlist')} <ArrowRight size={14} />
                         </Link>
@@ -126,7 +126,7 @@ export default function BuyerDashboard() {
                         </div>
                     </div>
                     <div>
-                        <div style={{ fontSize: '2rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>₹{buyerDashboardSampleSpent.toLocaleString(lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN')}</div>
+                        <div style={{ fontSize: '2rem', color: 'var(--color-green-deep)', fontWeight: 800, lineHeight: 1, marginBottom: '12px' }}>{formatCurrency(buyerDashboardSampleSpent)}</div>
                         <div style={{ fontSize: '0.85rem', color: 'var(--color-green-medium)', fontWeight: 500 }}>
                             {t('this_month')}
                         </div>
@@ -163,9 +163,9 @@ export default function BuyerDashboard() {
                                         <div style={{ fontSize: '0.72rem', color: '#aaa' }}>{translatePlaceName(loc, lang)}</div>
                                     </div>
                                     <div style={{ textAlign: 'right' }}>
-                                        <div style={{ fontWeight: 900, color: 'var(--color-green-primary)', fontSize: '0.95rem' }}>₹{price}/{translateUnit(unit, t)}</div>
+                                        <div style={{ fontWeight: 900, color: 'var(--color-green-primary)', fontSize: '0.95rem' }}>{formatCurrency(price)}/{translateUnit(unit, t)}</div>
                                         <div style={{ fontSize: '0.72rem', color: dn ? '#168A4A' : up ? '#D32F2F' : '#aaa', fontWeight: 600 }}>
-                                            {dn ? `↓ ${t('from') || 'from'} ₹${prev}` : up ? `↑ ${t('from') || 'from'} ₹${prev}` : `→ ${t('stable') || 'Stable'}`}
+                                            {dn ? `↓ ${t('from') || 'from'} ${formatCurrency(prev)}` : up ? `↑ ${t('from') || 'from'} ${formatCurrency(prev)}` : `→ ${t('stable') || 'Stable'}`}
                                         </div>
                                     </div>
                                 </div>
@@ -207,10 +207,10 @@ export default function BuyerDashboard() {
                                 </div>
                                 <div style={{ flex: 1 }}>
                                     <div style={{ color: 'var(--color-green-deep)', fontWeight: 800, fontSize: '0.95rem', marginBottom: '6px', lineHeight: 1.2 }}>{translateCropName(item.title, lang)}</div>
-                                    <div style={{ color: 'var(--color-green-primary)', fontWeight: 800, fontSize: '1.2rem', marginBottom: '10px' }}>{item.priceValue != null ? `₹${item.priceValue}/${translateUnit(item.unit, t)}` : item.price}</div>
+                                    <div style={{ color: 'var(--color-green-primary)', fontWeight: 800, fontSize: '1.2rem', marginBottom: '10px' }}>{item.priceValue != null ? `${formatCurrency(item.priceValue)}/${translateUnit(item.unit, t)}` : formatMetric(item.price)}</div>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '16px' }}>
                                         <div style={{ color: 'var(--color-green-dark)', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                            <Package size={14} color="var(--color-green-medium)" /> {item.quantity != null ? `${item.quantity} ${translateUnit(item.unit, t)}` : item.qty} {t('available') || 'available'}
+                                            <Package size={14} color="var(--color-green-medium)" /> {item.quantity != null ? `${formatNumber(item.quantity)} ${translateUnit(item.unit, t)}` : formatMetric(item.qty)} {t('available') || 'available'}
                                         </div>
                                         <div style={{ color: 'var(--color-green-dark)', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                             <MapPin size={14} color="var(--color-green-medium)" /> {!item.loc || item.loc === 'Unknown Location' ? t('data_not_available') : translatePlaceName(item.loc, lang)}

@@ -1,3 +1,5 @@
+import { formatLocalizedDigits } from './i18nHelpers';
+
 const CROP_TERMS = {
     // Cereals & Grains
     'wheat': { kn: 'ಗೋಧಿ', hi: 'गेहूँ' },
@@ -421,17 +423,17 @@ function translateWithDictionary(text, lang, dictionaries, transliterateFallback
 }
 
 export function translateCropName(name, lang) {
-    return translateWithDictionary(name, lang, [CROP_TERMS], true);
+    return formatLocalizedDigits(translateWithDictionary(name, lang, [CROP_TERMS], true), lang);
 }
 
 export function translatePlaceName(place, lang) {
-    return translateWithDictionary(place, lang, [PLACE_TERMS], true);
+    return formatLocalizedDigits(translateWithDictionary(place, lang, [PLACE_TERMS], true), lang);
 }
 
 export function translatePersonName(name, lang) {
-    return translateWithDictionary(name, lang, [PERSON_TERMS], true);
+    return formatLocalizedDigits(translateWithDictionary(name, lang, [PERSON_TERMS], true), lang);
 }
 
 export function translateDynamicText(text, lang) {
-    return translateWithDictionary(text, lang, [CROP_TERMS, PLACE_TERMS, PERSON_TERMS], true);
+    return formatLocalizedDigits(translateWithDictionary(text, lang, [CROP_TERMS, PLACE_TERMS, PERSON_TERMS], true), lang);
 }

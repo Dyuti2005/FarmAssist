@@ -9,7 +9,7 @@ import { translateCategory, translateUnit } from '../../utils/i18nHelpers';
 import { translateCropName, translatePersonName, translatePlaceName } from '../../utils/textTranslator.js';
 
 export default function BuyerProductDetails() {
-    const { t, lang } = useLanguage();
+    const { t, lang, formatCurrency, formatNumber, formatMetric, formatDate } = useLanguage();
     const { id } = useParams();
     const navigate = useNavigate();
     const [product, setProduct] = useState(null);
@@ -153,7 +153,7 @@ export default function BuyerProductDetails() {
                     </div>
 
                     <div style={{ color: 'var(--color-green-primary)', fontSize: '2rem', fontWeight: 900, marginBottom: '24px' }}>
-                        ₹{product.price} <span style={{ fontSize: '1.2rem', color: 'var(--color-green-dark)' }}>/ {translateUnit(product.unit, t)}</span>
+                        {formatCurrency(product.price)} <span style={{ fontSize: '1.2rem', color: 'var(--color-green-dark)' }}>/ {translateUnit(product.unit, t)}</span>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--color-white)', padding: '24px', borderRadius: '16px', border: '1px solid var(--color-green-very-light)', marginBottom: '32px', boxShadow: '0 4px 12px rgba(0,0,0,0.02)' }}>
@@ -163,12 +163,12 @@ export default function BuyerProductDetails() {
                                 <Package size={20} color="var(--color-green-medium)" />
                                 <div>
                                     <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('available_quantity')}</div>
-                                    <div style={{ fontSize: '1rem', color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.quantity} {translateUnit(product.unit, t)}</div>
+                                    <div style={{ fontSize: '1rem', color: 'var(--color-green-deep)', fontWeight: 700 }}>{formatNumber(product.quantity)} {translateUnit(product.unit, t)}</div>
                                 </div>
                             </div>
                             <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('crop')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{translateCropName(product.cropName || product.title, lang)}</div></div>
-                            <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('availability')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{t(product.status === 'AVAILABLE' ? 'in_stock' : 'out_of_stock')} · {product.quantity} {translateUnit(product.unit, t)}</div></div>
-                            <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('cultivation_area')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.cultivationArea != null ? `${product.cultivationArea} ${t('acres')}` : t('not_provided')}</div></div>
+                            <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('availability')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{t(product.status === 'AVAILABLE' ? 'in_stock' : 'out_of_stock')} · {formatNumber(product.quantity)} {translateUnit(product.unit, t)}</div></div>
+                            <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('cultivation_area')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.cultivationArea != null ? `${formatNumber(product.cultivationArea)} ${t('acres')}` : t('not_provided')}</div></div>
                             <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('soil_type')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.soilType ? (t(`soil_${String(product.soilType).toLowerCase()}`) || product.soilType) : t('not_provided')}</div></div>
                             <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('irrigation')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.irrigationMethod ? (t(`irrigation_${String(product.irrigationMethod).toLowerCase()}`) || product.irrigationMethod) : t('not_provided')}</div></div>
                             <div><div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('growth_stage')}</div><div style={{ color: 'var(--color-green-deep)', fontWeight: 700 }}>{product.growthStage ? (t(`stage_${String(product.growthStage).toLowerCase().replaceAll(' ', '_')}`) || product.growthStage) : t('not_provided')}</div></div>
@@ -176,7 +176,7 @@ export default function BuyerProductDetails() {
                                 <Calendar size={20} color="var(--color-green-medium)" />
                                 <div>
                                     <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('harvest_date')}</div>
-                                    <div style={{ fontSize: '1rem', color: 'var(--color-green-deep)', fontWeight: 700 }}>{!product.harvestDate || product.harvestDate === 'N/A' ? t('data_not_available') : product.harvestDate}</div>
+                                    <div style={{ fontSize: '1rem', color: 'var(--color-green-deep)', fontWeight: 700 }}>{!product.harvestDate || product.harvestDate === 'N/A' ? t('data_not_available') : formatDate(product.harvestDate)}</div>
                                 </div>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -203,7 +203,7 @@ export default function BuyerProductDetails() {
                         <div>
                             <div style={{ fontSize: '0.9rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('listed_by')}</div>
                             <div style={{ fontSize: '1.1rem', color: 'var(--color-green-deep)', fontWeight: 800 }}>{translatePersonName(product.farmer, lang)}</div>
-                            <div style={{ fontSize: '0.8rem', color: 'var(--color-green-dark)', fontWeight: 500 }}>{t('farm_size')}: {product.farmSize || t('not_provided')}</div>
+                            <div style={{ fontSize: '0.8rem', color: 'var(--color-green-dark)', fontWeight: 500 }}>{t('farm_size')}: {product.farmSize ? formatMetric(product.farmSize) : t('not_provided')}</div>
                         </div>
                     </div>
 
@@ -218,12 +218,12 @@ export default function BuyerProductDetails() {
                     <div style={{ display: 'flex', gap: '16px', alignItems: 'center', backgroundColor: 'var(--color-white)', padding: '24px', borderRadius: '16px', boxShadow: '0 4px 16px rgba(0,0,0,0.05)', border: '1px solid var(--color-green-very-light)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--color-bg-lightest)', borderRadius: '12px', border: '1px solid var(--color-green-very-light)', padding: '4px' }}>
                             <button onClick={() => setQuantity(Math.max(1, quantity - 1))} style={{ padding: '12px', border: 'none', backgroundColor: 'transparent', cursor: 'pointer', color: 'var(--color-green-deep)' }}><Minus size={20} /></button>
-                            <div style={{ padding: '0 24px', fontWeight: 800, fontSize: '1.2rem', color: 'var(--color-green-deep)' }}>{quantity}</div>
+                            <div style={{ padding: '0 24px', fontWeight: 800, fontSize: '1.2rem', color: 'var(--color-green-deep)' }}>{formatNumber(quantity)}</div>
                             <button onClick={() => setQuantity(Math.min(product.quantity, quantity + 1))} style={{ padding: '12px', border: 'none', backgroundColor: 'transparent', cursor: 'pointer', color: 'var(--color-green-deep)' }}><Plus size={20} /></button>
                         </div>
 
                         <div style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--color-green-deep)', padding: '0 16px', minWidth: '120px' }}>
-                            ₹{quantity * product.price}
+                            {formatCurrency(quantity * product.price)}
                         </div>
 
                         <button onClick={handleAddToCart} disabled={addingToCart || product.status !== 'AVAILABLE' || product.quantity <= 0} style={{ flex: 1, padding: '16px', backgroundColor: 'var(--color-green-primary)', color: 'white', borderRadius: '12px', border: 'none', fontWeight: 800, fontSize: '1.1rem', cursor: addingToCart ? 'not-allowed' : 'pointer', boxShadow: '0 4px 12px rgba(22, 138, 74, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', opacity: product.status === 'AVAILABLE' && product.quantity > 0 ? 1 : .55 }}>

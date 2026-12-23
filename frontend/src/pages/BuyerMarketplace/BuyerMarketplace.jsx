@@ -9,7 +9,7 @@ import { translateCategory, translateUnit } from '../../utils/i18nHelpers';
 import { translateCropName, translatePersonName, translatePlaceName } from '../../utils/textTranslator.js';
 
 export default function BuyerMarketplace() {
-    const { t, lang } = useLanguage();
+    const { t, lang, formatCurrency, formatNumber, formatMetric, formatDate } = useLanguage();
     const [search, setSearch] = useState('');
     const [category, setCategory] = useState('All');
     const [products, setProducts] = useState([]);
@@ -183,11 +183,11 @@ export default function BuyerMarketplace() {
                                         <div style={{ color: 'var(--color-green-deep)', fontWeight: 800, fontSize: '1.1rem', lineHeight: 1.3 }}>{translateCropName(item.title, lang)}</div>
                                         {item.verified && <ShieldCheck size={18} color="var(--color-green-primary)" style={{ flexShrink: 0 }} title={t('verified_produce') || "Verified Produce"} />}
                                     </div>
-                                    <div style={{ color: 'var(--color-green-primary)', fontWeight: 900, fontSize: '1.3rem', marginBottom: '16px' }}>{item.priceValue != null ? `₹${item.priceValue}/${translateUnit(item.unit, t)}` : item.price}</div>
+                                    <div style={{ color: 'var(--color-green-primary)', fontWeight: 900, fontSize: '1.3rem', marginBottom: '16px' }}>{item.priceValue != null ? `${formatCurrency(item.priceValue)}/${translateUnit(item.unit, t)}` : formatMetric(item.price)}</div>
 
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px', padding: '12px', backgroundColor: 'var(--color-bg-lightest)', borderRadius: '8px' }}>
                                         <div style={{ color: 'var(--color-green-dark)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
-                                            <Package size={16} color="var(--color-green-medium)" /> {item.quantity != null ? `${item.quantity} ${translateUnit(item.unit, t)}` : item.qty} {t('available') || 'available'}
+                                            <Package size={16} color="var(--color-green-medium)" /> {item.quantity != null ? `${formatNumber(item.quantity)} ${translateUnit(item.unit, t)}` : formatMetric(item.qty)} {t('available') || 'available'}
                                         </div>
                                         <div style={{ color: 'var(--color-green-dark)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
                                             <MapPin size={16} color="var(--color-green-medium)" /> {!item.loc || item.loc === 'Unknown Location' ? t('data_not_available') : translatePlaceName(item.loc, lang)}
@@ -197,7 +197,7 @@ export default function BuyerMarketplace() {
                                             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{translatePersonName(item.farmer, lang)}</span>
                                         </div>
                                         <div style={{ color: 'var(--color-green-dark)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
-                                            <Calendar size={16} color="var(--color-green-medium)" /> {t('harvest') || 'Harvest'}: {!item.harvestDate || item.harvestDate === 'N/A' ? t('data_not_available') : item.harvestDate}
+                                            <Calendar size={16} color="var(--color-green-medium)" /> {t('harvest') || 'Harvest'}: {!item.harvestDate || item.harvestDate === 'N/A' ? t('data_not_available') : formatDate(item.harvestDate)}
                                         </div>
                                     </div>
                                 </div>

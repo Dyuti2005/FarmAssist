@@ -4,11 +4,11 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { buyerDashboardSampleOrders } from '../../constants/buyerDashboardSamples.js';
-import { translateUnit } from '../../utils/i18nHelpers';
+import { getDateLocale, translateUnit } from '../../utils/i18nHelpers';
 import { translateCropName, translatePersonName } from '../../utils/textTranslator.js';
 
 export default function BuyerOrders() {
-    const { t, lang } = useLanguage();
+    const { t, lang, formatCurrency, formatNumber } = useLanguage();
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -46,7 +46,7 @@ export default function BuyerOrders() {
     };
 
     const displayedOrders = orders.length ? orders : buyerDashboardSampleOrders;
-    const dateLocale = lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN';
+    const dateLocale = getDateLocale(lang);
 
     return (
         <div style={{ paddingBottom: '40px', maxWidth: '800px', margin: '0 auto' }}>
@@ -82,7 +82,7 @@ export default function BuyerOrders() {
                                         {order.isSample && <span style={{ color: 'var(--color-green-dark)', background: 'var(--color-green-very-light)', padding: '4px 8px', borderRadius: '8px', fontSize: '.7rem', fontWeight: 750 }}>{t('sample_listing') || 'Sample'}</span>}
                                     </div>
                                     <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-green-deep)' }}>
-                                        {translateCropName(order.previewName, lang)} {order.itemCount > 1 ? `+ ${order.itemCount - 1} ${t('items_count_suffix')}` : ''}
+                                        {translateCropName(order.previewName, lang)} {order.itemCount > 1 ? `+ ${formatNumber(order.itemCount - 1)} ${t('items_count_suffix')}` : ''}
                                     </div>
                                     {orderItems && <div style={{ color: 'var(--color-green-dark)', fontSize: '.9rem', fontWeight: 600 }}>{orderItems}</div>}
                                     <div style={{ color: 'var(--color-green-dark)', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -92,7 +92,7 @@ export default function BuyerOrders() {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
                                     <div style={{ textAlign: 'right' }}>
                                         <div style={{ fontSize: '0.8rem', color: 'var(--color-green-medium)', fontWeight: 600 }}>{t('total_value') || 'Total Value'}</div>
-                                        <div style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-green-deep)' }}>₹{Number(order.totalAmount).toLocaleString(dateLocale)}</div>
+                                        <div style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-green-deep)' }}>{formatCurrency(order.totalAmount)}</div>
                                     </div>
                                     {!order.isSample && (
                                         <Link to={`/buyer/orders/${order.id}`} aria-label={t('order_details') || 'Order details'} style={{ backgroundColor: 'var(--color-bg-lightest)', color: 'var(--color-green-deep)', padding: '12px', borderRadius: '50%', textDecoration: 'none', border: '2px solid var(--color-green-very-light)', display: 'flex' }}>

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../services/apiConfig.js';
 import { formatFarmSize } from '../../utils/farmSize.js';
+import { getDateLocale } from '../../utils/i18nHelpers';
 import { cropProfileDefaults, farmerProfileDefaults } from '../../constants/farmerProfileDefaults.js';
 import { translateCropName, translatePersonName, translatePlaceName } from '../../utils/textTranslator.js';
 
@@ -12,13 +13,13 @@ const formatDate = (value, lang) => {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return String(value);
     return date.toLocaleDateString(
-        lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN',
+        getDateLocale(lang),
         { day: 'numeric', month: 'short', year: 'numeric' }
     );
 };
 
 export default function FarmerProfile() {
-    const { t, lang } = useLanguage();
+    const { t, lang, formatNumber, formatMetric } = useLanguage();
 
     const [farmerData, setFarmerData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -58,12 +59,11 @@ export default function FarmerProfile() {
                     name: pData.user?.name || farmerProfileDefaults.name,
                     phone: pData.user?.phone || farmerProfileDefaults.phone,
                     location: pData.farmLocation || farmerProfileDefaults.location,
-                    farmSize: formatFarmSize(pData.farmSize || farmerProfileDefaults.farmSize, t('acres') || 'acres'),
+                    farmSize: pData.farmSize || farmerProfileDefaults.farmSize,
                     crop,
                     primaryCrop: crop.cropName,
-                    language: pData.user?.language === 'kn' ? (lang === 'kn' ? 'ಕನ್ನಡ' : lang === 'hi' ? 'कन्नड़' : 'Kannada') : pData.user?.language === 'hi' ? (lang === 'hi' ? 'हिन्दी' : lang === 'kn' ? 'ಹಿಂದಿ' : 'Hindi') : (lang === 'kn' ? 'ಇಂಗ್ಲಿಷ್' : lang === 'hi' ? 'अंग्रेज़ी' : 'English'),
-                    // Fallback to current year if createdAt doesn't exist on user directly (though prisma adds it)
-                    joinDate: `${t('joined')} ` + (pData.user?.createdAt ? new Date(pData.user.createdAt).getFullYear() : '2024'),
+                    languageCode: pData.user?.language,
+                    joinedYear: pData.user?.createdAt ? new Date(pData.user.createdAt).getFullYear() : 2024,
                     certification: t('fp_verified_badge') || t('pr_verified')
                 });
             } catch (e) {
@@ -82,7 +82,7 @@ export default function FarmerProfile() {
     const cropDetails = [
         { label: t('cp_batch') || 'Crop ID', value: crop.id, icon: Sprout },
         { label: t('cp_variety') || 'Variety', value: translateCropName(crop.variety, lang), icon: Leaf },
-        { label: t('cultivation_area') || 'Cultivation area', value: formatFarmSize(crop.cultivationArea, t('acres') || 'acres'), icon: Ruler },
+        { label: t('cultivation_area') || 'Cultivation area', value: formatFarmSize(crop.cultivationArea, t('acres') || 'acres', formatMetric), icon: Ruler },
         { label: t('soil_type') || 'Soil type', value: t(`soil_${crop.soilType}`) || crop.soilType, icon: Tractor },
         { label: t('irrigation_method') || 'Irrigation method', value: t(`irrigation_${crop.irrigationMethod}`) || crop.irrigationMethod, icon: Droplets },
         { label: t('growth_stage') || 'Growth stage', value: t(`stage_${crop.status.toLowerCase().replaceAll(' ', '_')}`) || crop.status, icon: Leaf },
@@ -305,7 +305,7 @@ export default function FarmerProfile() {
                             <User size={44} color="var(--color-green-primary)" />
                         </div>
                         <h2>{translatePersonName(farmerData.name, lang)}</h2>
-                        <div className="farmer-profile-joined">{farmerData.joinDate}</div>
+                        <div className="farmer-profile-joined">{t('joined')} {formatNumber(farmerData.joinedYear)}</div>
 
                         <div className="farmer-profile-verified">
                             <Award size={18} /> {t('pr_verified') || "Verified Farmer"}
@@ -332,7 +332,7 @@ export default function FarmerProfile() {
                                     <div className="farmer-profile-info-icon"><Globe size={19} /></div>
                                     <div>
                                         <div className="farmer-profile-info-label">{t('language') || 'Language'}</div>
-                                        <div className="farmer-profile-info-value">{farmerData.language}</div>
+                                        <div className="farmer-profile-info-value">{farmerData.languageCode === 'kn' ? (lang === 'kn' ? 'ಕನ್ನಡ' : lang === 'hi' ? 'कन्नड़' : 'Kannada') : farmerData.languageCode === 'hi' ? (lang === 'hi' ? 'हिन्दी' : lang === 'kn' ? 'ಹಿಂದಿ' : 'Hindi') : (lang === 'kn' ? 'ಇಂಗ್ಲಿಷ್' : lang === 'hi' ? 'अंग्रेज़ी' : 'English')}</div>
                                     </div>
                                 </div>
                                 <button className="farmer-profile-change">{t('pr_change') || 'Change'}</button>
@@ -360,7 +360,7 @@ export default function FarmerProfile() {
                             <div className="farmer-profile-detail-icon"><Tractor size={21} /></div>
                             <div>
                                 <div className="farmer-profile-detail-label">{t('farm_size') || 'Farm Size'}</div>
-                                <div className="farmer-profile-detail-value">{farmerData.farmSize}</div>
+                                <div className="farmer-profile-detail-value">{formatFarmSize(farmerData.farmSize, t('acres') || 'acres', formatMetric)}</div>
                             </div>
                         </div>
 

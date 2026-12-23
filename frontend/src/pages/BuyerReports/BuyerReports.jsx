@@ -3,7 +3,7 @@ import { TrendingUp, Package, Tag, Layers, CheckCircle } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 
 export default function BuyerReports() {
-    const { t } = useLanguage();
+    const { t, formatCurrency, formatNumber } = useLanguage();
 
     return (
         <div style={{ paddingBottom: '40px' }}>
@@ -20,7 +20,7 @@ export default function BuyerReports() {
                         </div>
                         <div style={{ color: 'var(--color-green-dark)', fontWeight: 600 }}>{t('total_orders')}</div>
                     </div>
-                    <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--color-green-deep)' }}>124</div>
+                    <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--color-green-deep)' }}>{formatNumber(124)}</div>
                 </div>
 
                 <div style={{ backgroundColor: 'var(--color-white)', padding: '24px', borderRadius: '20px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
@@ -30,7 +30,7 @@ export default function BuyerReports() {
                         </div>
                         <div style={{ color: 'var(--color-green-dark)', fontWeight: 600 }}>{t('total_spent')}</div>
                     </div>
-                    <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--color-green-deep)' }}>₹8.4L</div>
+                    <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--color-green-deep)' }}>{formatCurrency(840000, { notation: 'compact' })}</div>
                 </div>
 
                 <div style={{ backgroundColor: 'var(--color-white)', padding: '24px', borderRadius: '20px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
@@ -40,7 +40,7 @@ export default function BuyerReports() {
                         </div>
                         <div style={{ color: 'var(--color-green-dark)', fontWeight: 600 }}>{t('completed')}</div>
                     </div>
-                    <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--color-green-deep)' }}>118</div>
+                    <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--color-green-deep)' }}>{formatNumber(118)}</div>
                 </div>
 
                 <div style={{ backgroundColor: 'var(--color-white)', padding: '24px', borderRadius: '20px', border: '1px solid var(--color-green-very-light)', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
@@ -50,7 +50,7 @@ export default function BuyerReports() {
                         </div>
                         <div style={{ color: 'var(--color-green-dark)', fontWeight: 600 }}>{t('active_contracts_report')}</div>
                     </div>
-                    <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--color-green-deep)' }}>6</div>
+                    <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--color-green-deep)' }}>{formatNumber(6)}</div>
                 </div>
             </div>
 
@@ -60,7 +60,7 @@ export default function BuyerReports() {
                     {/* Placeholder for Chart */}
                     <div style={{ height: '240px', display: 'flex', alignItems: 'flex-end', gap: '12px', paddingTop: '20px', borderBottom: '1px solid var(--color-green-very-light)', borderLeft: '1px solid var(--color-green-very-light)', paddingLeft: '8px' }}>
                         {[40, 60, 30, 80, 50, 90, 70, 110, 85, 120, 60, 95].map((height, i) => (
-                            <div key={i} style={{ flex: 1, backgroundColor: 'var(--color-green-primary)', height: `${height}%`, borderRadius: '4px 4px 0 0', opacity: 0.8 }} title={`${t('month')} ${i + 1}`}></div>
+                            <div key={i} style={{ flex: 1, backgroundColor: 'var(--color-green-primary)', height: `${height}%`, borderRadius: '4px 4px 0 0', opacity: 0.8 }} title={`${t('month')} ${formatNumber(i + 1)}`}></div>
                         ))}
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '12px', color: 'var(--color-green-medium)', fontSize: '0.8rem', fontWeight: 600 }}>
@@ -80,7 +80,7 @@ export default function BuyerReports() {
                             <div key={i}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', color: 'var(--color-green-deep)', fontWeight: 600 }}>
                                     <span>{item.name}</span>
-                                    <span>{item.pct}%</span>
+                                    <span>{formatNumber(item.pct)}%</span>
                                 </div>
                                 <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--color-bg-lightest)', borderRadius: '4px', overflow: 'hidden' }}>
                                     <div style={{ width: `${item.pct}%`, height: '100%', backgroundColor: 'var(--color-green-primary)', borderRadius: '4px' }}></div>

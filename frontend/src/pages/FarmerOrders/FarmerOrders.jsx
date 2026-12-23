@@ -19,7 +19,7 @@ const sampleOrderStatusStyles = {
 };
 
 export default function FarmerOrders() {
-    const { t, lang } = useLanguage();
+    const { t, lang, formatCurrency, formatNumber } = useLanguage();
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -267,7 +267,7 @@ export default function FarmerOrders() {
                                             <Clock size={12} /> {new Date(order.date).toLocaleDateString(dateLocale)}
                                         </div>
                                         <div style={{ color: 'var(--color-green-deep)', fontWeight: 900, fontSize: '1.2rem', marginTop: '4px' }}>
-                                            ₹{order.totalValueForFarmer}
+                                            {formatCurrency(order.totalValueForFarmer)}
                                         </div>
                                         <div style={{ marginTop: '8px', fontSize: '0.8rem', fontWeight: 700, display: 'inline-block', padding: '4px 8px', borderRadius: '8px', backgroundColor: order.blockchainStatus === 'VERIFIED' ? '#E6F4E1' : '#F5F5F5', color: order.blockchainStatus === 'VERIFIED' ? '#168A4A' : '#616161' }}>
                                             {t('blockchain_label') || 'Blockchain'}: {order.blockchainStatus === 'VERIFIED' ? t('status_completed') : t('status_pending')}
@@ -285,7 +285,7 @@ export default function FarmerOrders() {
                                             {order.items.map((it, idx) => (
                                                 <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', backgroundColor: 'var(--color-bg-lightest)', padding: '16px', borderRadius: '12px' }}>
                                                     <span style={{ fontWeight: 800, color: 'var(--color-green-deep)' }}>{translateCropName(it.productName, lang)}</span>
-                                                    <span style={{ fontWeight: 900, color: 'var(--color-green-primary)' }}>{it.quantity} {translateUnit(it.unit, t)}</span>
+                                                    <span style={{ fontWeight: 900, color: 'var(--color-green-primary)' }}>{formatNumber(it.quantity)} {translateUnit(it.unit, t)}</span>
                                                 </div>
                                             ))}
                                         </div>
@@ -425,7 +425,7 @@ export default function FarmerOrders() {
                                         <div className="farmer-order-detail-item" key={item.itemId || index}>
                                             <div>
                                                 <strong>{item.productName ? translateCropName(item.productName, lang) : (fallbackItem?.crop ? translateCropName(fallbackItem.crop, lang) : null) || t('fresh_produce') || 'Fresh produce'}</strong>
-                                                <span>{quantity} {translateUnit(item.unit || 'kg', t)}</span>
+                                                <span>{formatNumber(quantity)} {translateUnit(item.unit || 'kg', t)}</span>
                                             </div>
                                             <div>
                                                 <span>{(item.unit || 'kg') === 'kg' ? t('price_per_kg') : `${t('price_per_selected_unit')} / ${translateUnit(item.unit, t)}`}</span>
